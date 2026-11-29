@@ -91,6 +91,10 @@
         .icon-button:disabled { opacity: .4; cursor: default; }
         .search-input { min-width: 0; flex: 1; height: 43px; border: 1px solid var(--line); border-radius: 10px; background: #f9fafc; padding: 0 13px; color: var(--ink); font-size: 14px; }
         .search-input::placeholder { color: #98a1b1; }
+        .search-toggle { display: none; place-items: center; width: 42px; height: 42px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); }
+        .search-toggle svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+        .search-toggle.has-query { position: relative; color: var(--blue); background: var(--blue-soft); }
+        .search-toggle.has-query::after { content: ''; position: absolute; top: 5px; right: 5px; width: 5px; height: 5px; border-radius: 50%; background: var(--blue); }
         .sort-row { display: flex; align-items: center; gap: 10px; margin-top: 11px; }
         .sort-row label { color: var(--muted); font-size: 13px; font-weight: 650; white-space: nowrap; }
         .sort-row select { flex: 1; height: 39px; }
@@ -326,9 +330,33 @@
             .entries, .workspace[data-view="list"] .entries { margin: 0 10px 10px; padding: 10px; }
             .vocab-batch-bar { margin: 0 10px 8px; }
         }
-        /* Keep the search field usable when the divider leaves a narrow word pane. */
+        /* The word pane can be resized independently of the browser viewport. */
+        .library { container-type: inline-size; }
+        .library-subtitle { flex-wrap: wrap; min-width: 0; max-width: 100%; white-space: normal; }
+        .special-label:not([hidden]) { max-width: 100%; white-space: nowrap; }
         .library.narrow .list-picker { flex-wrap: wrap; justify-content: space-between; }
         .library.narrow .list-picker .search-input { flex: 1 0 100%; width: 100%; }
+        @container (max-width: 560px) {
+            .list-picker { flex-wrap: wrap; justify-content: space-between; }
+            .list-picker .search-input { flex: 1 0 100%; width: 100%; }
+        }
+        @container (max-width: 380px) {
+            .header-line { flex-direction: column; align-items: stretch; gap: 8px; }
+            .library-heading { width: 100%; }
+            .header-collapse { align-self: flex-end; }
+            .list-picker { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+            .list-picker .search-toggle { display: grid; width: 100%; }
+            .list-picker .search-input { display: none; order: 2; grid-column: 1 / -1; width: 100%; }
+            .list-picker.search-open .search-input { display: block; }
+            .list-picker .list-quick-button, .list-picker .icon-button, .list-picker .browse-collapse-button { width: 100%; min-width: 0; }
+            .list-picker .list-quick-button { overflow: hidden; text-overflow: ellipsis; }
+            .list-picker .browse-collapse-button { grid-column: span 2; }
+            .browse-progress-head { display: block; }
+            .browse-shortcuts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; gap: 4px; margin-top: 7px; }
+            .browse-shortcuts button { min-width: 0; padding: 6px 2px; line-height: 1.25; overflow-wrap: anywhere; }
+            .controls:not(.browse-collapsed) .browse-progress { grid-template-rows: auto; }
+            .controls:not(.browse-collapsed) .browse-progress-inner { overflow: visible; }
+        }
         @media (min-width: 601px) and (max-width: 1100px) and (orientation: portrait) {
             .workspace { display: flex; flex-direction: column; }
             .library { flex: 0 0 50%; height: auto; min-height: 0; transition: flex-basis .38s cubic-bezier(.2,.7,.2,1), opacity .28s ease; }
@@ -389,6 +417,7 @@
             </header>
             <div class="controls" id="controlsBar">
                 <div class="list-picker">
+                    <button class="search-toggle" id="searchToggle" type="button" aria-label="展开词表搜索" aria-controls="filterInput" aria-expanded="false" title="筛选当前词表"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.6"></circle><path d="m16 16 5 5"></path></svg></button>
                     <input class="search-input" id="filterInput" type="search" placeholder="筛选当前词表…" aria-label="筛选词条">
                     <button class="list-quick-button" id="listQuickToggle" type="button" aria-label="切换或重命名词表" aria-expanded="false" aria-controls="listPopover">词表 ▾</button>
                     <button class="icon-button" id="controlsToggle" type="button" title="展开筛选与管理" aria-label="展开筛选与管理" aria-controls="controlsDetails" aria-expanded="false">☷</button>
@@ -1471,6 +1500,12 @@
             $('headerToggle').addEventListener('click', () => setHeaderCollapsed(!state.headerCollapsed));
             $('controlsToggle').addEventListener('click', () => setControlsCollapsed(!state.controlsCollapsed));
             $('browseToggle').addEventListener('click', () => setBrowseCollapsed(!state.browseCollapsed));
+            $('searchToggle').addEventListener('click', () => {
+                const open = document.querySelector('.list-picker').classList.toggle('search-open');
+                $('searchToggle').setAttribute('aria-expanded', String(open));
+                $('searchToggle').setAttribute('aria-label', open ? '收起词表搜索' : '展开词表搜索');
+                if (open) $('filterInput').focus();
+            });
             $('listQuickToggle').addEventListener('click', () => setListPopover(!$('listPopover').classList.contains('open')));
             $('specialListShortcut').addEventListener('click', () => selectList(VOCAB_LIST_ID));
             $('noteToggle').addEventListener('click', () => setHideNotes(!state.hideNotes));
@@ -1540,6 +1575,7 @@
                 save(); refreshPicker(); render(true); setListPopover(false); notify('已删除单词表');
             });
             $('filterInput').addEventListener('input', () => {
+                $('searchToggle').classList.toggle('has-query', Boolean($('filterInput').value.trim()));
                 if (state.batchSelecting) state.selectedVocabularyIds.clear();
                 render(true);
                 showFirstVisibleEntry();
