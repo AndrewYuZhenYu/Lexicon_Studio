@@ -130,15 +130,15 @@
         .group-label { grid-column: 1 / -1; }
         .load-more { display: block; width: 100%; padding: 13px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--muted); }
         .entries .load-more { grid-column: 1 / -1; }
-        .entry { display: flex; align-items: center; gap: 5px; margin: 3px 0; border-radius: 14px; border: 1px solid var(--line); background: rgba(255,255,255,.78); box-shadow: 0 2px 7px #00000008; }
+        .entry { display: flex; align-items: center; min-width: 0; gap: 5px; margin: 3px 0; border-radius: 14px; border: 1px solid var(--line); background: rgba(255,255,255,.78); box-shadow: 0 2px 7px #00000008; }
         .entry:hover { background: var(--surface); box-shadow: 0 4px 16px #00000012; }
         .entry.active { background: var(--blue-soft); border-color: #d9e6ff; }
         .word-button { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; flex: 1; border: 0; background: none; text-align: left; padding: 11px 8px 11px 12px; color: var(--ink); touch-action: pan-y; user-select: text; -webkit-user-select: text; cursor: pointer; }
         .word-button * { user-select: text; -webkit-user-select: text; }
         .library.hide-notes .note { display: none; }
         .library.hide-notes .word-button { padding-block: 8px; }
-        .word-line { position: relative; display: flex; gap: 8px; align-items: center; width: 100%; padding-left: 10px; }
-        .word { font-family: "Times New Roman", "Noto Serif SC", "Songti SC", serif; font-size: 19px; font-weight: 700; overflow-wrap: anywhere; line-height: 1.35; }
+        .word-line { position: relative; display: flex; gap: 8px; align-items: center; min-width: 0; width: 100%; padding-left: 10px; }
+        .word { display: block; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: "Times New Roman", "Noto Serif SC", "Songti SC", serif; font-size: 19px; font-weight: 700; line-height: 1.35; }
         .star { color: var(--star); font-size: 17px; }
         .marked { color: #24916b; font-size: 12px; white-space: nowrap; }
         .viewed { position: absolute; left: 0; top: 9px; width: 5px; height: 5px; border-radius: 50%; background: var(--blue); }
@@ -359,6 +359,12 @@
             .controls:not(.browse-collapsed) .browse-progress { grid-template-rows: auto; }
             .controls:not(.browse-collapsed) .browse-progress-inner { overflow: visible; }
         }
+        @container (max-width: 280px) {
+            .entry { flex-wrap: wrap; justify-content: flex-end; padding: 5px; }
+            .entry .word-button { flex: 1 1 100%; min-height: 0; padding: 5px 3px; }
+            .entry-select + .word-button { flex-basis: calc(100% - 29px); }
+            .row-vocab-action:not(.record) { margin-left: auto; }
+        }
         @container (max-width: 240px) {
             .library-top, .controls, .entries, .workspace[data-view="list"] .entries { margin-inline: 8px; border-radius: 15px; }
             .library-top, .library.compact .library-top, .controls, .controls.compact { padding-inline: 10px; }
@@ -370,11 +376,6 @@
             .import-row button, .management-row button, .list-popover-actions button, .filter { flex: 1 1 90px; min-width: min(100%, 90px); white-space: normal; }
             .list-popover-actions, .sort-row { flex-wrap: wrap; }
             .sort-row select, .sort-row .shuffle-button { flex: 1 1 100%; }
-            .entry { flex-wrap: wrap; justify-content: flex-end; padding: 5px; }
-            .word-button { flex: 1 1 100%; min-height: 0; padding: 5px 3px; }
-            .word-line { min-width: 0; }
-            .word { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
-            .row-vocab-action:not(.record) { margin-left: auto; }
         }
         @media (min-width: 601px) and (max-width: 1100px) and (orientation: portrait) {
             .workspace { display: flex; flex-direction: column; }
@@ -795,20 +796,19 @@
         function isFavorite(word, saved) { return Object.prototype.hasOwnProperty.call(saved, favoriteKey(word)); }
         const wordLayoutAnimations = new Map();
         function updateWordColumns() {
-            const workspace = $('workspace');
             const library = $('library');
             const entries = $('entries');
-            const workspaceWidth = workspace.getBoundingClientRect().width;
             const paneWidth = library.getBoundingClientRect().width;
-            if (!workspaceWidth || !paneWidth) return;
+            if (!paneWidth) return;
             library.classList.toggle('narrow', paneWidth < 560);
-            // Follow the divider while leaving enough space for the word and touch actions.
+            // The word cards depend on the space inside this pane, not the overall page width.
             const portraitTablet = window.matchMedia('(min-width: 601px) and (max-width: 1100px) and (orientation: portrait)').matches;
-            const minCardWidth = portraitTablet ? 260 : window.matchMedia('(max-width: 1366px)').matches ? 230 : 145;
+            const minCardWidth = portraitTablet ? 220 : 185;
+            const entryStyles = getComputedStyle(entries);
+            const innerWidth = entries.clientWidth - parseFloat(entryStyles.paddingLeft) - parseFloat(entryStyles.paddingRight);
+            const gap = parseFloat(entryStyles.columnGap) || 0;
             const columns = window.matchMedia('(max-width: 600px)').matches ? 1 : Math.max(1, Math.min(
-                5,
-                Math.round(5 * paneWidth / workspaceWidth),
-                Math.floor((paneWidth - 60) / minCardWidth)
+                5, Math.floor((innerWidth + gap) / (minCardWidth + gap))
             ));
             if (Number(entries.style.getPropertyValue('--word-columns')) === columns) return;
 
