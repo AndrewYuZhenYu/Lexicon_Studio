@@ -101,7 +101,10 @@
         .filter:hover { background: #f1f4f9; }
         .filter[aria-pressed="true"] { background: var(--blue-soft); color: var(--blue); }
         .count { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
-        .browse-progress { flex: none; margin: -4px 20px 12px; color: var(--muted); font-size: 12px; font-weight: 650; }
+        .browse-progress { display: grid; grid-template-rows: 1fr; margin-top: 12px; opacity: 1; color: var(--muted); font-size: 12px; font-weight: 650; transition: grid-template-rows .3s cubic-bezier(.2,.7,.2,1), margin-top .3s ease, opacity .2s ease; }
+        .browse-progress-inner { min-height: 0; overflow: hidden; }
+        .controls.browse-collapsed .browse-progress { grid-template-rows: 0fr; margin-top: 0; opacity: 0; pointer-events: none; visibility: hidden; transition: grid-template-rows .3s cubic-bezier(.2,.7,.2,1), margin-top .3s ease, opacity .2s ease, visibility 0s .3s; }
+        .browse-collapse-button { width: 34px; font-size: 19px; }
         .browse-progress-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
         .browse-shortcuts { display: flex; gap: 6px; }
         .browse-shortcuts button { border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; background: var(--surface); color: var(--muted); font-size: 12px; font-weight: 700; }
@@ -373,6 +376,7 @@
                     <button class="list-quick-button" id="listQuickToggle" type="button" aria-label="切换或重命名词表" aria-expanded="false" aria-controls="listPopover">词表 ▾</button>
                     <button class="icon-button" id="controlsToggle" type="button" title="展开筛选与管理" aria-label="展开筛选与管理" aria-controls="controlsDetails" aria-expanded="false">☷</button>
                     <button class="icon-button" id="noteToggle" type="button" title="隐藏释义" aria-label="隐藏释义" aria-pressed="false">译</button>
+                    <button class="icon-button browse-collapse-button" id="browseToggle" type="button" title="收起浏览进度" aria-label="收起浏览进度" aria-controls="browseProgress" aria-expanded="true">⌃</button>
                     <div class="list-popover" id="listPopover" inert aria-hidden="true">
                         <button class="special-list-shortcut" id="specialListShortcut" type="button" aria-label="打开专属生词表">
                             <span class="special-list-symbol" aria-hidden="true">✦</span>
@@ -387,6 +391,10 @@
                         </div>
                     </div>
                 </div>
+                <div class="browse-progress" id="browseProgress"><div class="browse-progress-inner">
+                    <div class="browse-progress-head"><span id="browseProgressText">本轮已浏览 0 / 0 · 停留约 3 秒记录</span><div class="browse-shortcuts"><button id="browseAllShortcut" type="button" aria-pressed="true">全部词表</button><button id="browseUnviewedShortcut" type="button" aria-pressed="false">未浏览</button><button id="browseViewedShortcut" type="button" aria-pressed="false">已浏览</button></div></div>
+                    <meter id="browseProgressMeter" min="0" max="1" value="0" aria-label="本轮浏览进度"></meter>
+                </div></div>
             </div>
             <div class="controls-details" id="controlsDetails"><div class="controls-details-inner"><div class="controls-details-card">
                 <div class="management-row">
@@ -424,10 +432,6 @@
                     <span class="count" id="count">0 个词条</span>
                 </div>
                 </div></div></div>
-            <div class="browse-progress" id="browseProgress">
-                <div class="browse-progress-head"><span id="browseProgressText">本轮已浏览 0 / 0 · 停留约 3 秒记录</span><div class="browse-shortcuts"><button id="browseAllShortcut" type="button" aria-pressed="true">全部词表</button><button id="browseUnviewedShortcut" type="button" aria-pressed="false">未浏览</button><button id="browseViewedShortcut" type="button" aria-pressed="false">已浏览</button></div></div>
-                <meter id="browseProgressMeter" min="0" max="1" value="0" aria-label="本轮浏览进度"></meter>
-            </div>
             <div class="vocab-batch-bar" id="vocabBatchBar" hidden>
                 <button type="button" id="batchModeToggle">批量管理</button>
                 <button type="button" id="vocabExportButton" title="导出生词表，包含加入时间与来源">导出 CSV</button>
@@ -479,6 +483,7 @@
         const VIEW_KEY = 'dictionary_workspace_view_v1';
         const HEADER_KEY = 'dictionary_workspace_header_v1';
         const CONTROLS_KEY = 'dictionary_workspace_controls_v1';
+        const BROWSE_COLLAPSED_KEY = 'dictionary_workspace_browse_collapsed_v1';
         const NOTES_KEY = 'dictionary_workspace_hide_notes_v1';
         const FILE_FAVORITES_KEY = 'dictionary_workspace_file_favorites_v1';
         const BROWSE_DWELL_MS = 3000;
@@ -486,7 +491,7 @@
         const CHANNEL = 'dictionary-workspace-v1';
         const fileMode = location.protocol === 'file:';
         const $ = id => document.getElementById(id);
-        const state = { lists: [], deleted: { lists: [], entries: [] }, selected: '', filter: 'all', sort: 'original', view: 'split', splitPercent: 40, headerCollapsed: false, controlsCollapsed: false, hideNotes: false, active: '', menuIndex: -1,
+        const state = { lists: [], deleted: { lists: [], entries: [] }, selected: '', filter: 'all', sort: 'original', view: 'split', splitPercent: 40, headerCollapsed: false, controlsCollapsed: false, browseCollapsed: false, hideNotes: false, active: '', menuIndex: -1,
             frameReady: false, pendingQuery: '', fileFavorites: Object.create(null), batchSelecting: false, selectedVocabularyIds: new Set() };
         let toastTimer, pressTimer, pressStart, suppressClick = false;
         let archiveDb = null;
@@ -709,6 +714,7 @@
                 (localStorage.getItem(HEADER_KEY) === null && state.lists.some(list => !isVocabularyList(list)));
             state.controlsCollapsed = localStorage.getItem(CONTROLS_KEY) === 'true' ||
                 (localStorage.getItem(CONTROLS_KEY) === null && state.lists.some(list => !isVocabularyList(list)));
+            state.browseCollapsed = localStorage.getItem(BROWSE_COLLAPSED_KEY) === 'true';
             state.hideNotes = localStorage.getItem(NOTES_KEY) === 'true';
             if (fileMode) {
                 try { state.fileFavorites = JSON.parse(localStorage.getItem(FILE_FAVORITES_KEY) || '{}') || Object.create(null); }
@@ -797,6 +803,17 @@
             $('controlsToggle').title = collapsed ? '展开筛选与管理' : '收起筛选与管理';
             $('controlsDetails').inert = collapsed;
             localStorage.setItem(CONTROLS_KEY, String(collapsed));
+            queueBrowseDwell();
+        }
+        function setBrowseCollapsed(collapsed) {
+            state.browseCollapsed = collapsed;
+            $('controlsBar').classList.toggle('browse-collapsed', collapsed);
+            $('browseToggle').textContent = collapsed ? '⌄' : '⌃';
+            $('browseToggle').setAttribute('aria-expanded', String(!collapsed));
+            $('browseToggle').setAttribute('aria-label', collapsed ? '展开浏览进度' : '收起浏览进度');
+            $('browseToggle').title = collapsed ? '展开浏览进度' : '收起浏览进度';
+            $('browseProgress').inert = collapsed;
+            localStorage.setItem(BROWSE_COLLAPSED_KEY, String(collapsed));
             queueBrowseDwell();
         }
         function observeStickyControls() {
@@ -1435,6 +1452,7 @@
             $('workspaceTheme').addEventListener('click', () => postToFrame('toggle-theme'));
             $('headerToggle').addEventListener('click', () => setHeaderCollapsed(!state.headerCollapsed));
             $('controlsToggle').addEventListener('click', () => setControlsCollapsed(!state.controlsCollapsed));
+            $('browseToggle').addEventListener('click', () => setBrowseCollapsed(!state.browseCollapsed));
             $('listQuickToggle').addEventListener('click', () => setListPopover(!$('listPopover').classList.contains('open')));
             $('specialListShortcut').addEventListener('click', () => selectList(VOCAB_LIST_ID));
             $('noteToggle').addEventListener('click', () => setHideNotes(!state.hideNotes));
@@ -1788,6 +1806,7 @@
         setView(state.view);
         setHeaderCollapsed(state.headerCollapsed);
         setControlsCollapsed(state.controlsCollapsed);
+        setBrowseCollapsed(state.browseCollapsed);
         observeStickyControls();
         setHideNotes(state.hideNotes);
         $('sortSelect').value = state.sort;
