@@ -104,7 +104,9 @@
         .browse-progress { display: grid; grid-template-rows: 1fr; margin-top: 12px; opacity: 1; color: var(--muted); font-size: 12px; font-weight: 650; transition: grid-template-rows .3s cubic-bezier(.2,.7,.2,1), margin-top .3s ease, opacity .2s ease; }
         .browse-progress-inner { min-height: 0; overflow: hidden; }
         .controls.browse-collapsed .browse-progress { grid-template-rows: 0fr; margin-top: 0; opacity: 0; pointer-events: none; visibility: hidden; transition: grid-template-rows .3s cubic-bezier(.2,.7,.2,1), margin-top .3s ease, opacity .2s ease, visibility 0s .3s; }
-        .browse-collapse-button { width: 34px; font-size: 19px; }
+        .browse-collapse-button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; flex: none; height: 42px; padding: 0 9px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--muted); font-size: 12px; font-weight: 700; white-space: nowrap; }
+        .browse-collapse-button::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+        .browse-collapse-button[aria-expanded="true"] { border-color: #c9d9ff; background: var(--blue-soft); color: var(--blue); }
         .browse-progress-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
         .browse-shortcuts { display: flex; gap: 6px; }
         .browse-shortcuts button { border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; background: var(--surface); color: var(--muted); font-size: 12px; font-weight: 700; }
@@ -376,7 +378,7 @@
                     <button class="list-quick-button" id="listQuickToggle" type="button" aria-label="切换或重命名词表" aria-expanded="false" aria-controls="listPopover">词表 ▾</button>
                     <button class="icon-button" id="controlsToggle" type="button" title="展开筛选与管理" aria-label="展开筛选与管理" aria-controls="controlsDetails" aria-expanded="false">☷</button>
                     <button class="icon-button" id="noteToggle" type="button" title="隐藏释义" aria-label="隐藏释义" aria-pressed="false">译</button>
-                    <button class="icon-button browse-collapse-button" id="browseToggle" type="button" title="收起浏览进度" aria-label="收起浏览进度" aria-controls="browseProgress" aria-expanded="true">⌃</button>
+                    <button class="browse-collapse-button" id="browseToggle" type="button" title="收起浏览进度" aria-label="收起浏览进度" aria-controls="browseProgress" aria-expanded="true">进度</button>
                     <div class="list-popover" id="listPopover" inert aria-hidden="true">
                         <button class="special-list-shortcut" id="specialListShortcut" type="button" aria-label="打开专属生词表">
                             <span class="special-list-symbol" aria-hidden="true">✦</span>
@@ -808,7 +810,6 @@
         function setBrowseCollapsed(collapsed) {
             state.browseCollapsed = collapsed;
             $('controlsBar').classList.toggle('browse-collapsed', collapsed);
-            $('browseToggle').textContent = collapsed ? '⌄' : '⌃';
             $('browseToggle').setAttribute('aria-expanded', String(!collapsed));
             $('browseToggle').setAttribute('aria-label', collapsed ? '展开浏览进度' : '收起浏览进度');
             $('browseToggle').title = collapsed ? '展开浏览进度' : '收起浏览进度';

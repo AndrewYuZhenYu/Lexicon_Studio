@@ -872,6 +872,9 @@
             margin-bottom: 22px;
             flex-wrap: wrap;
         }
+        .dictionary-export-status { flex-basis: 100%; color: var(--text-muted); font-size: 13px; }
+        .dictionary-export-status.error { color: #d84a54; }
+        .dictionary-export-status[hidden] { display: none; }
 
         .vocab-search {
             flex: 1;
@@ -2027,9 +2030,11 @@
                 <button class="btn-secondary" onclick="exportVocab()">
                     导出词条
                 </button>
+                <button class="btn-secondary" id="exportCloudDictionaryBtn" type="button" onclick="exportCloudDictionary()">导出云端词典</button>
                 <button class="btn-secondary" onclick="clearAllVocab()">
                     清空本机缓存
                 </button>
+                <div class="dictionary-export-status" id="dictionaryExportStatus" role="status" aria-live="polite" hidden></div>
             </div>
             <div class="vocab-tabs" role="tablist" aria-label="词库分类">
                 <button class="vocab-tab active" data-view="cached" onclick="setVocabView('cached')" role="tab" aria-selected="true">本机最近解析</button>
@@ -3790,6 +3795,43 @@
         URL.revokeObjectURL(url);
     }
 
+    let dictionaryExportCancelRequested = false;
+    async function exportCloudDictionary() {
+        const button = document.getElementById('exportCloudDictionaryBtn');
+        const status = document.getElementById('dictionaryExportStatus');
+        const report = (text, error = false) => {
+            status.hidden = false;
+            status.textContent = text;
+            status.classList.toggle('error', error);
+        };
+        if (button.dataset.exporting === 'true') {
+            dictionaryExportCancelRequested = true;
+            button.disabled = true;
+            report('正在停止导出…');
+            return;
+        }
+        if (!window.lexiconCloud?.exportDictionary) {
+            report('云同步尚未连接，请稍后重试', true);
+            return;
+        }
+        dictionaryExportCancelRequested = false;
+        button.dataset.exporting = 'true';
+        button.textContent = '停止导出';
+        report('正在准备导出云端词典…');
+        try {
+            const result = await window.lexiconCloud.exportDictionary(count =>
+                report(`正在导出云端词典：已读取 ${count} 个单词…`),
+                () => dictionaryExportCancelRequested);
+            report(result.cancelled ? '已取消导出' : `已导出 ${result.count} 个单词的完整解析`);
+        } catch (error) {
+            report(`导出失败：${error.message}`, true);
+        } finally {
+            button.disabled = false;
+            button.dataset.exporting = 'false';
+            button.textContent = '导出云端词典';
+        }
+    }
+
     // ======== Escape 关闭弹窗 ========
     function initModalEscape() {
         document.addEventListener('keydown', (e) => {
@@ -4828,7 +4870,7 @@
 <script type="module">
     import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
     import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-    import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, addDoc, deleteDoc, getDoc, getDocs, query, orderBy, limit, onSnapshot } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+    import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, addDoc, deleteDoc, getDoc, getDocs, getDocsFromServer, query, orderBy, documentId, startAfter, limit, onSnapshot } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 
     const firebaseConfig = {
         apiKey: 'AIzaSyCwnIOgEkgavgJ8QYuZB2gzoRwtqEzK2TU',
@@ -4852,6 +4894,7 @@
     let unsubscribers = [];
     let pending = [];
     let inFlight = 0;
+    let exportingDictionary = false;
     let finishFirstAuth;
     const firstAuth = new Promise(resolve => { finishFirstAuth = resolve; });
     const migrationKey = uid => `lexicon_cloud_migrated_v1_${uid}`;
@@ -4904,6 +4947,86 @@
                 if (!snapshot.exists() || snapshot.data().deleted) return { status: 'missing' };
                 return { status: 'found', record: snapshot.data().record };
             } catch (error) { return { status: 'error', message: error.message }; }
+        },
+        async exportDictionary(onProgress, shouldCancel) {
+            const uid = activeUser?.uid;
+            if (!uid) throw new Error('请先登录同步账号');
+            if (!ready || inFlight || pending.length) throw new Error('仍有记录待同步，请联网并稍后导出');
+            if (exportingDictionary) throw new Error('词典正在导出中');
+            exportingDictionary = true;
+            const fileName = `Lexicon_Dictionary_${new Date().toISOString().slice(0, 10)}.json`;
+            let writer = null;
+            const parts = [];
+            const append = async chunk => {
+                if (writer) await writer.write(chunk);
+                else parts.push(chunk);
+            };
+            try {
+                if (typeof window.showSaveFilePicker === 'function') {
+                    let handle;
+                    try {
+                        handle = await window.showSaveFilePicker({ suggestedName: fileName,
+                            types: [{ description: 'JSON 词典备份', accept: { 'application/json': ['.json'] } }] });
+                    } catch (error) {
+                        if (error.name === 'AbortError') return { cancelled: true };
+                    }
+                    if (handle) writer = await handle.createWritable();
+                }
+                await append(`{"format":"lexicon-dictionary","schemaVersion":1,"exportedAt":${JSON.stringify(new Date().toISOString())},"entries":[`);
+                let cursor = null;
+                let count = 0;
+                const pageSize = 150;
+                const checkActive = () => {
+                    if (shouldCancel?.()) {
+                        const error = new Error('已取消导出');
+                        error.name = 'AbortError';
+                        throw error;
+                    }
+                    if (activeUser?.uid !== uid) throw new Error('账号已切换，导出已停止');
+                };
+                while (true) {
+                    checkActive();
+                    const constraints = [orderBy(documentId()), limit(pageSize)];
+                    if (cursor) constraints.splice(1, 0, startAfter(cursor));
+                    const snapshot = await getDocsFromServer(query(path(uid, 'queries'), ...constraints));
+                    checkActive();
+                    const entries = snapshot.docs.map(item => item.data()).filter(data =>
+                        !data.deleted && /^[a-z]+$/i.test(data.word || '') && typeof data.record?.content === 'string')
+                        .map(data => ({ word: data.word, record: data.record, updatedAt: data.updatedAt || 0 }));
+                    if (entries.length) {
+                        await append(`${count ? ',\n' : '\n'}${entries.map(entry => JSON.stringify(entry)).join(',\n')}`);
+                        count += entries.length;
+                    }
+                    onProgress?.(count);
+                    if (snapshot.docs.length < pageSize) break;
+                    cursor = snapshot.docs[snapshot.docs.length - 1];
+                }
+                checkActive();
+                await append(`\n],"count":${count}}\n`);
+                if (writer) {
+                    await writer.close();
+                    writer = null;
+                } else {
+                    const blob = new Blob(parts, { type: 'application/json;charset=utf-8' });
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.download = fileName;
+                    document.body.appendChild(link);
+                    link.click();
+                    link.remove();
+                    setTimeout(() => URL.revokeObjectURL(url), 60000);
+                }
+                return { count };
+            } catch (error) {
+                if (writer) {
+                    try { await writer.abort(); } catch { /* 保存已中断 */ }
+                }
+                if (error.name === 'AbortError') return { cancelled: true };
+                throw error;
+            } finally {
+                exportingDictionary = false;
+            }
         },
         saveQuery(word, record) {
             if (!/^[a-z]+$/i.test(word)) return;
