@@ -27,13 +27,15 @@ let stops = [];
 let remote = { lists: new Map(), buckets: new Map() };
 let queued = Promise.resolve();
 let timer = 0;
+let retryTimer = 0;
+let retryAttempt = 0;
 let uploading = false;
 let connectionToken = -1;
 
-function setStatus(message, state = '') {
+function setStatus(message, state = '', detail = message) {
     status.textContent = message;
     status.dataset.state = state;
-    status.title = message;
+    status.title = detail;
 }
 const paths = uid => ({
     lists: collection(db, 'users', uid, 'wordlists'),
@@ -112,8 +114,8 @@ async function reconcile(token) {
         if (!core.sameSnapshot(after, finalSnapshot)) await api.applySnapshot(finalSnapshot);
         setStatus(`词表已同步 · ${finalSnapshot.lists.length} 份`, 'synced');
     } catch (error) {
-        setStatus(`词表同步未完成：${error.message}`, 'error');
         ready = false;
+        connectionError(error, token);
     } finally { uploading = false; }
 }
 
@@ -153,6 +155,8 @@ async function connect(user, token) {
     await reconcile(token);
     if (!ready || !current(token)) return;
     watch(user.uid, token);
+    clearTimeout(retryTimer);
+    retryAttempt = 0;
     if (mayClaimGuest) {
         localStorage.setItem(CLAIMED_KEY, user.uid);
         await api.writeArchive('workspace', core.empty());
@@ -166,9 +170,34 @@ async function connectOnce(user, token) {
     finally { if (connectionToken === token) connectionToken = -1; }
 }
 
+function connectionError(error, token) {
+    if (!current(token)) return;
+    const code = error?.code || 'unknown';
+    if (['unavailable', 'deadline-exceeded', 'aborted'].includes(code)) {
+        const delay = Math.min(60000, 5000 * 2 ** Math.min(retryAttempt++, 4));
+        setStatus(`云端暂不可达 · 本机词表已保留 · ${delay / 1000} 秒后重试`, 'error', `${code}: ${error.message}`);
+        clearTimeout(retryTimer);
+        retryTimer = setTimeout(() => {
+            retryTimer = 0;
+            if (current(token) && !ready && document.visibilityState === 'visible') void connectOnce(auth.currentUser, token).catch(next => connectionError(next, token));
+        }, delay);
+    } else {
+        setStatus(`词表同步失败（${code}）`, 'error', error?.message || String(error));
+    }
+}
+
+function resumeConnection(user, token) {
+    clearTimeout(retryTimer);
+    retryTimer = 0;
+    return connectOnce(user, token).catch(error => connectionError(error, token));
+}
+
 onAuthStateChanged(auth, async user => {
     const token = ++generation;
     clearTimeout(timer);
+    clearTimeout(retryTimer);
+    retryTimer = 0;
+    retryAttempt = 0;
     stops.forEach(stop => stop());
     stops = [];
     ready = false;
@@ -180,18 +209,17 @@ onAuthStateChanged(auth, async user => {
         setStatus('未登录 · 词表仅保存在本机');
         return;
     }
-    try { await connectOnce(user, token); }
-    catch (error) { if (current(token)) setStatus(`词表云同步未就绪：${error.message}`, 'error'); }
+    await resumeConnection(user, token);
 });
 
 window.addEventListener('wordlist:changed', () => schedule(generation));
 window.addEventListener('online', () => {
     if (!activeUid) return;
-    if (!ready) void connectOnce(auth.currentUser, generation).catch(error => setStatus(`重连失败：${error.message}`, 'error'));
+    if (!ready) void resumeConnection(auth.currentUser, generation);
     else schedule(generation, 100);
 });
 document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible' || !activeUid) return;
     if (ready) schedule(generation, 100);
-    else void connectOnce(auth.currentUser, generation).catch(error => setStatus(`重连失败：${error.message}`, 'error'));
+    else void resumeConnection(auth.currentUser, generation);
 });
