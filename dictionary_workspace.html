@@ -425,7 +425,7 @@
                 </div>
                 </div></div></div>
             <div class="browse-progress" id="browseProgress">
-                <div class="browse-progress-head"><span id="browseProgressText">本轮已浏览 0 / 0 · 停留约 3 秒记录</span><div class="browse-shortcuts"><button id="browseUnviewedShortcut" type="button" aria-pressed="false">未浏览</button><button id="browseViewedShortcut" type="button" aria-pressed="false">已浏览</button></div></div>
+                <div class="browse-progress-head"><span id="browseProgressText">本轮已浏览 0 / 0 · 停留约 3 秒记录</span><div class="browse-shortcuts"><button id="browseAllShortcut" type="button" aria-pressed="true">全部词表</button><button id="browseUnviewedShortcut" type="button" aria-pressed="false">未浏览</button><button id="browseViewedShortcut" type="button" aria-pressed="false">已浏览</button></div></div>
                 <meter id="browseProgressMeter" min="0" max="1" value="0" aria-label="本轮浏览进度"></meter>
             </div>
             <div class="vocab-batch-bar" id="vocabBatchBar" hidden>
@@ -493,7 +493,7 @@
         let archiveKey = 'workspace';
         let saveQueue = Promise.resolve(true);
         let visibleRows = [], renderedRows = 0, lastRenderedGroup = null;
-        let browseTimer = 0, browseFrame = 0, browseFilterStale = false;
+        let browseTimer = 0, browseFrame = 0, unviewedSnapshot = null;
         let vocabularyKeys = new Set();
         const shuffleRanks = new Map();
         let loadObserver;
@@ -510,6 +510,18 @@
         function wasViewed(entry, list = currentList()) {
             return Number(entry?.viewedAt || 0) > Number(list?.browseRoundStartedAt || 0);
         }
+        function snapshotUnviewed(list) {
+            return list ? { listId: list.id, roundStartedAt: Number(list.browseRoundStartedAt || 0),
+                ids: new Set(list.entries.filter(entry => !wasViewed(entry, list)).map(entry => entry.id)) } : null;
+        }
+        function currentUnviewedSnapshot(list) {
+            if (state.filter !== 'unviewed' || !list) return null;
+            if (!unviewedSnapshot || unviewedSnapshot.listId !== list.id ||
+                unviewedSnapshot.roundStartedAt !== Number(list.browseRoundStartedAt || 0)) {
+                unviewedSnapshot = snapshotUnviewed(list);
+            }
+            return unviewedSnapshot;
+        }
         function viewedDot() {
             const dot = document.createElement('span');
             dot.className = 'viewed';
@@ -525,15 +537,21 @@
             const list = currentList();
             const total = list?.entries.length || 0;
             const viewed = list?.entries.reduce((count, entry) => count + Number(wasViewed(entry, list)), 0) || 0;
+            const snapshot = currentUnviewedSnapshot(list);
+            const pendingRefresh = snapshot ? list.entries.reduce((count, entry) =>
+                count + Number(snapshot.ids.has(entry.id) && wasViewed(entry, list)), 0) : 0;
             $('browseProgressText').textContent = `本轮已浏览 ${viewed} / ${total} · 停留约 3 秒记录`;
             $('browseProgressMeter').max = Math.max(1, total);
             $('browseProgressMeter').value = viewed;
             document.querySelector('[data-filter="unviewed"]').textContent = `未浏览 ${total - viewed}`;
             document.querySelector('[data-filter="viewed"]').textContent = `已浏览 ${viewed}`;
-            $('browseUnviewedShortcut').textContent = `${browseFilterStale && state.filter === 'unviewed' ? '刷新未浏览' : '未浏览'} ${total - viewed}`;
+            $('browseUnviewedShortcut').textContent = state.filter === 'unviewed'
+                ? `刷新未浏览${pendingRefresh ? ` · ${pendingRefresh}` : ''}` : `未浏览 ${total - viewed}`;
             $('browseViewedShortcut').textContent = `已浏览 ${viewed}`;
+            $('browseAllShortcut').disabled = !list;
             $('browseUnviewedShortcut').disabled = !total;
             $('browseViewedShortcut').disabled = !total;
+            $('browseAllShortcut').setAttribute('aria-pressed', String(state.filter === 'all'));
             $('browseUnviewedShortcut').setAttribute('aria-pressed', String(state.filter === 'unviewed'));
             $('browseViewedShortcut').setAttribute('aria-pressed', String(state.filter === 'viewed'));
             $('newBrowseRoundButton').disabled = !viewed;
@@ -584,7 +602,6 @@
                         changed = true;
                     }
                     if (changed) {
-                        if (state.filter === 'unviewed') browseFilterStale = true;
                         save(); updateBrowseProgress();
                     }
                 }, BROWSE_DWELL_MS);
@@ -1085,7 +1102,6 @@
         function render(reset = false) {
             clearTimeout(browseTimer);
             cancelAnimationFrame(browseFrame);
-            browseFilterStale = false;
             const list = currentList();
             if (!isVocabularyList(list)) {
                 state.batchSelecting = false; state.selectedVocabularyIds.clear();
@@ -1111,6 +1127,7 @@
             $('listCount').textContent = `${list.entries.length} 个词条`;
             const query = $('filterInput').value.trim().toLocaleLowerCase();
             const saved = favorites();
+            const unviewed = currentUnviewedSnapshot(list);
             let rows = list.entries.map((entry, index) => ({ entry, index }));
             if (state.sort === 'reverse') rows.reverse();
             if (state.sort === 'random') {
@@ -1127,7 +1144,7 @@
                 if (query && !`${entry.word} ${entry.note || ''}`.toLocaleLowerCase().includes(query)) return;
                 if (state.filter === 'favorite' && !isFavorite(entry.word, saved)) return;
                 if (state.filter === 'marked' && !entry.marked) return;
-                if (state.filter === 'unviewed' && wasViewed(entry, list)) return;
+                if (state.filter === 'unviewed' && !unviewed.ids.has(entry.id)) return;
                 if (state.filter === 'viewed' && !wasViewed(entry, list)) return;
                 visibleRows.push({ entry, index });
             });
@@ -1151,6 +1168,7 @@
         }
         function setBrowseFilter(filter) {
             state.filter = filter;
+            unviewedSnapshot = filter === 'unviewed' ? snapshotUnviewed(currentList()) : null;
             if (state.batchSelecting) state.selectedVocabularyIds.clear();
             document.querySelectorAll('.filter').forEach(button =>
                 button.setAttribute('aria-pressed', String(button.dataset.filter === filter)));
@@ -1461,6 +1479,7 @@
                 save(); refreshPicker(); render(); notify(`已清理 ${removed.length} 个疑似标题`);
             });
             $('newBrowseRoundButton').addEventListener('click', startNewBrowseRound);
+            $('browseAllShortcut').addEventListener('click', () => setBrowseFilter('all'));
             $('browseUnviewedShortcut').addEventListener('click', () => setBrowseFilter('unviewed'));
             $('browseViewedShortcut').addEventListener('click', () => setBrowseFilter('viewed'));
             $('sampleButton').addEventListener('click', () => {
