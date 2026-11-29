@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>单词表 · 多彩词汇解析</title>
+    <title>寰宇文通 · Lexicon Studio</title>
     <script>try { document.documentElement.dataset.theme = localStorage.getItem('color_theme_v5') === 'dark' ? 'dark' : 'light'; } catch { document.documentElement.dataset.theme = 'light'; }</script>
     <style>
         :root {
@@ -35,11 +35,10 @@
         .modebar button:hover { transform: translateY(-1px); }
         .modebar button[aria-pressed="true"] { background: var(--blue-soft); color: var(--blue); border-color: transparent; }
         .workspace { display: grid; grid-template-columns: minmax(0, var(--left-width, calc(40% - 3.2px))) minmax(0, 8px) minmax(0, 1fr); width: 100%; flex: 1; min-height: 0; overflow: hidden; transition: grid-template-columns .38s cubic-bezier(.2,.7,.2,1); }
-        .workspace[data-view="list"] { grid-template-columns: minmax(0, 100%) minmax(0, 0px) minmax(0, 1fr); }
-        .workspace[data-view="dictionary"] { grid-template-columns: minmax(0, 0%) minmax(0, 0px) minmax(0, 1fr); }
+        .workspace[data-view="list"] { grid-template-columns: minmax(0, calc(100% - 8px)) minmax(0, 8px) minmax(0, 1fr); }
+        .workspace[data-view="dictionary"] { grid-template-columns: minmax(0, 0%) minmax(0, 8px) minmax(0, 1fr); }
         .workspace.resizing { transition: none; user-select: none; }
         .workspace.resizing iframe { pointer-events: none; }
-        .workspace[data-view="list"] .divider, .workspace[data-view="dictionary"] .divider { opacity: 0; pointer-events: none; }
         .workspace[data-view="list"] .dictionary, .workspace[data-view="dictionary"] .library { opacity: 0; pointer-events: none; }
         .library { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; background: var(--canvas); box-shadow: 2px 0 20px #1f29370a; z-index: 1; transition: opacity .24s ease; }
         .library-top, .controls, .controls-details { flex-shrink: 0; }
@@ -102,15 +101,24 @@
         .filter:hover { background: #f1f4f9; }
         .filter[aria-pressed="true"] { background: var(--blue-soft); color: var(--blue); }
         .count { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
-        .entries { flex: none; min-height: 0; overflow: visible; padding: 12px 16px 28px; }
-        .workspace[data-view="list"] .entries { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); align-content: start; gap: 10px; padding: 20px; }
-        .workspace[data-view="list"] .empty { grid-column: 1 / -1; }
+        .browse-progress { flex: none; margin: -4px 20px 12px; color: var(--muted); font-size: 12px; font-weight: 650; }
+        .browse-progress-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+        .browse-shortcuts { display: flex; gap: 6px; }
+        .browse-shortcuts button { border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; background: var(--surface); color: var(--muted); font-size: 12px; font-weight: 700; }
+        .browse-shortcuts button[aria-pressed="true"] { border-color: var(--blue); color: var(--blue); background: var(--blue-soft); }
+        .browse-progress meter { display: block; width: 100%; height: 7px; margin-top: 5px; appearance: none; background: var(--line); border-radius: 99px; }
+        .browse-progress meter::-webkit-meter-bar { border: 0; background: var(--line); border-radius: 99px; }
+        .browse-progress meter::-webkit-meter-optimum-value { background: var(--blue); border-radius: 99px; }
+        .browse-progress meter::-moz-meter-bar { background: var(--blue); border-radius: 99px; }
+        .entries { display: grid; grid-template-columns: repeat(var(--word-columns, 1), minmax(0, 1fr)); align-content: start; gap: 10px; flex: none; min-height: 0; overflow: visible; padding: 12px 16px 28px; }
+        .workspace[data-view="list"] .entries { padding: 20px; }
+        .empty { grid-column: 1 / -1; }
         .empty { padding: 40px 18px; text-align: center; color: var(--muted); line-height: 1.7; font-size: 14px; }
         .empty strong { display: block; margin-bottom: 5px; color: var(--ink); font-size: 18px; }
         .group-label { color: #8a94a4; font-size: 12px; font-weight: 750; letter-spacing: .05em; padding: 18px 12px 8px; overflow-wrap: anywhere; }
-        .workspace[data-view="list"] .group-label { grid-column: 1 / -1; }
+        .group-label { grid-column: 1 / -1; }
         .load-more { display: block; width: 100%; padding: 13px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--muted); }
-        .workspace[data-view="list"] .load-more { grid-column: 1 / -1; }
+        .entries .load-more { grid-column: 1 / -1; }
         .entry { display: flex; align-items: center; gap: 5px; margin: 3px 0; border-radius: 14px; border: 1px solid var(--line); background: rgba(255,255,255,.78); box-shadow: 0 2px 7px #00000008; }
         .entry:hover { background: var(--surface); box-shadow: 0 4px 16px #00000012; }
         .entry.active { background: var(--blue-soft); border-color: #d9e6ff; }
@@ -118,16 +126,18 @@
         .word-button * { user-select: text; -webkit-user-select: text; }
         .library.hide-notes .note { display: none; }
         .library.hide-notes .word-button { padding-block: 8px; }
-        .word-line { display: flex; gap: 8px; align-items: center; width: 100%; }
+        .word-line { position: relative; display: flex; gap: 8px; align-items: center; width: 100%; padding-left: 10px; }
         .word { font-family: "Times New Roman", "Noto Serif SC", "Songti SC", serif; font-size: 19px; font-weight: 700; overflow-wrap: anywhere; line-height: 1.35; }
         .star { color: var(--star); font-size: 17px; }
         .marked { color: #24916b; font-size: 12px; white-space: nowrap; }
+        .viewed { position: absolute; left: 0; top: 9px; width: 5px; height: 5px; border-radius: 50%; background: var(--blue); }
         .note { margin-top: 3px; color: var(--muted); font-size: 13px; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
         .workspace[data-view="list"] .note { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
         .more-button { width: 38px; height: 38px; margin-right: 5px; border: 0; border-radius: 10px; background: transparent; color: #8993a3; font-size: 21px; }
         .more-button:hover { background: #edf2fc; color: var(--blue); }
         .divider { background: #e8ebf0; cursor: col-resize; position: relative; touch-action: none; transition: opacity .25s ease, background-color .2s ease; }
         .divider:hover, .workspace.resizing .divider { background: #b8ccea; }
+        .divider::before { content: ''; position: absolute; inset-block: 0; left: 50%; width: 24px; transform: translateX(-50%); }
         .divider::after { content: ''; display: block; width: 3px; height: 40px; border-radius: 3px; background: #a8b0bc; position: absolute; left: 2.5px; top: calc(50% - 20px); }
         .dictionary { min-width: 0; min-height: 0; height: 100%; overflow: hidden; background: var(--canvas); transition: opacity .24s ease; }
         iframe { width: 100%; height: 100%; border: 0; background: var(--canvas); display: block; }
@@ -151,10 +161,11 @@
             .modebar { gap: 5px; padding-inline: 8px; }
             .modebar strong { display: none; }
             .modebar button { padding: 7px 8px; font-size: 12px; }
-            .cloud-status { margin-right: auto; max-width: 100px; overflow: hidden; text-overflow: ellipsis; }
+            .cloud-status { max-width: 78px; overflow: hidden; text-overflow: ellipsis; font-size: 10px; }
             .workspace { display: flex; flex-direction: column; }
             .library { flex: none; height: 48dvh; min-height: 0; }
             .divider { display: none; }
+            .entries { grid-template-columns: 1fr; }
             .dictionary { flex: 1; height: auto; min-height: 0; }
             .library-top { padding: 19px 20px 14px; }
             .controls { padding: 12px 20px; }
@@ -172,16 +183,35 @@
         :root[data-theme="dark"] .action-menu { background: #242933; box-shadow: 0 14px 40px #0008; }
         :root[data-theme="dark"] .action-menu button:hover { background: var(--blue-soft); }
         /* Match the query page's type, surfaces, and history chips. */
-        .modebar { height: 64px; padding-inline: 20px; gap: 9px; background: var(--surface); box-shadow: 0 2px 12px #1f31550a; z-index: 3; }
-        .brand-mark { width: 46px; height: 46px; border-radius: 15px; display: grid; place-items: center; flex: none; filter: drop-shadow(0 7px 9px rgba(43, 70, 145, .18)); }
-        .brand-mark svg { width: 46px; height: 46px; display: block; }
+        .modebar { height: 72px; padding: 4px 20px; gap: 9px; background: var(--surface); box-shadow: 0 2px 12px #1f31550a; z-index: 3; }
+        .brand-mark { width: 52px; height: 46px; display: grid; place-items: center; flex: none; filter: drop-shadow(0 7px 9px rgba(43, 70, 145, .18)); }
+        .brand-mark img { display: block; width: 100%; height: 100%; object-fit: contain; }
         .brand-copy { display: flex; flex-direction: column; margin-right: auto; line-height: 1.2; gap: 3px; white-space: nowrap; }
         .brand-copy h1, .library-heading h1 { margin: 0; color: var(--ink); font-size: 17px; font-weight: 700; line-height: 1.2; letter-spacing: -.035em; }
+        .brand-copy h1 { line-height: 0; }
+        .brand-wordmark { display: flex; gap: .14em; height: 1em; font-size: 46px; line-height: 1; }
+        .brand-wordmark .glyph { display: block; height: 1em; flex: none; background-image: url('assets/huanyu-wentong-wordmark-classic.png'); background-size: 3.2466em 1.0822em; background-position: var(--glyph-x) -.0553em; background-repeat: no-repeat; }
+        .brand-wordmark .glyph:nth-child(1) { width: .592em; --glyph-x: -.3886em; }
+        .brand-wordmark .glyph:nth-child(2) { width: .544em; --glyph-x: -1.0568em; }
+        .brand-wordmark .glyph:nth-child(3) { width: .589em; --glyph-x: -1.6726em; }
+        .brand-wordmark .glyph:nth-child(4) { width: .601em; --glyph-x: -2.3259em; }
+        .brand-copy .brand-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
         .library-heading h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .brand-copy > span { color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .11em; text-transform: uppercase; }
         .brand-copy i { font-style: normal; padding: 0 2px; }
         .modebar button { border-radius: 11px; padding: 9px 13px; background: var(--surface); box-shadow: 0 1px 3px #1f31550a; }
         .modebar button[aria-pressed="true"] { box-shadow: none; }
+        .workspace-tools { display: flex; align-items: center; gap: 6px; flex: none; }
+        .modebar .workspace-tool { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 39px; padding: 7px 10px; color: var(--ink); white-space: nowrap; }
+        .modebar .workspace-tool:disabled { opacity: .5; cursor: default; }
+        .workspace-tool-icon { font-size: 18px; line-height: 1; }
+        .workspace-reading-size { display: inline-flex; align-items: center; gap: 2px; min-height: 39px; padding: 2px 4px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface); white-space: nowrap; }
+        .modebar .workspace-reading-size button { min-width: 32px; padding: 5px; border: 0; box-shadow: none; color: var(--ink); font-size: 17px; }
+        .workspace-reading-size output { min-width: 42px; text-align: center; color: var(--muted); font-size: 13px; font-weight: 700; }
+        @media (max-width: 1080px) {
+            .modebar { height: auto; min-height: 64px; flex-wrap: wrap; padding-block: 8px; }
+            .workspace-tools { order: 2; width: 100%; justify-content: flex-end; }
+        }
         .workspace { background: var(--canvas); }
         .library { background: radial-gradient(circle at 30% 5%, #3469e90b, transparent 45%), var(--canvas); box-shadow: none; }
         .library-top, .controls, .controls-details-card, .entries { border: 1px solid var(--line); border-radius: 24px; background: var(--surface); box-shadow: 0 12px 30px #1f315512; }
@@ -266,14 +296,21 @@
         :root[data-theme="dark"] .entry.active { border-color: #355184; }
         :root[data-theme="dark"] .divider { background: var(--canvas); }
         :root[data-theme="dark"] .brand-mark { filter: drop-shadow(0 7px 10px rgba(0, 0, 0, .35)); }
+        :root[data-theme="dark"] .brand-wordmark { filter: brightness(3.6) saturate(.8); }
         :root[data-theme="dark"] .library.special-current .library-top { border-color: #355184; background: linear-gradient(115deg, #83a9ff12, transparent 55%), var(--surface); }
         :root[data-theme="dark"] .special-list-shortcut { border-color: #41649d; background: linear-gradient(115deg, #243959, #182234); }
         :root[data-theme="dark"] .more-button:hover { background: transparent; }
         @media (max-width: 600px) {
-            .modebar { height: 56px; padding-inline: 9px; gap: 5px; }
-            .brand-mark, .brand-mark svg { width: 40px; height: 40px; }
-            .brand-copy { display: none; }
+            .modebar { height: auto; min-height: 56px; padding-inline: 9px; gap: 5px; }
+            .brand-mark { width: 46px; height: 40px; }
+            .brand-copy { display: flex; margin-right: auto; }
+            .brand-copy h1 { font-size: 15px; }
+            .brand-wordmark { font-size: 38px; }
+            .brand-copy > span { display: none; }
             .modebar button { padding: 7px 8px; }
+            .workspace-tools { justify-content: space-between; }
+            .workspace-tools .tool-label { display: none; }
+            .modebar .workspace-tool { min-width: 40px; }
             .library { flex: 0 0 48%; height: auto; transition: flex-basis .38s cubic-bezier(.2,.7,.2,1), opacity .28s ease; }
             .dictionary { flex: 1 1 52%; height: auto; transition: flex-basis .38s cubic-bezier(.2,.7,.2,1), opacity .28s ease; }
             .workspace[data-view="list"] .library, .workspace[data-view="dictionary"] .dictionary { flex-basis: 100%; opacity: 1; }
@@ -284,6 +321,9 @@
             .entries, .workspace[data-view="list"] .entries { margin: 0 10px 10px; padding: 10px; }
             .vocab-batch-bar { margin: 0 10px 8px; }
         }
+        @media (max-width: 360px) {
+            .brand-wordmark { font-size: 32px; }
+        }
         @media (prefers-reduced-motion: reduce) {
             .entry:hover { transform: none; }
         }
@@ -291,29 +331,19 @@
 </head>
 <body>
     <nav class="modebar" aria-label="视图切换">
-        <span class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
-                <defs>
-                    <linearGradient id="brand-back" x1="8" y1="9" x2="33" y2="37" gradientUnits="userSpaceOnUse">
-                        <stop stop-color="#B28AF3"/><stop offset="1" stop-color="#795BDA"/>
-                    </linearGradient>
-                    <linearGradient id="brand-front" x1="15" y1="10" x2="43" y2="40" gradientUnits="userSpaceOnUse">
-                        <stop stop-color="#477CF0"/><stop offset="1" stop-color="#2449B8"/>
-                    </linearGradient>
-                </defs>
-                <g transform="rotate(-10 19 23)">
-                    <rect x="6" y="8" width="27" height="32" rx="8" fill="url(#brand-back)"/>
-                    <path d="M9 19h8v8H9zM13 16v14" stroke="white" stroke-opacity=".88" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-                </g>
-                <g transform="rotate(7 29 24)">
-                    <rect x="15" y="8" width="27" height="32" rx="8" fill="url(#brand-front)"/>
-                    <path d="m23 31 5.5-14L34 31M25 26.5h7" stroke="white" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/>
-                    <circle cx="36" cy="15" r="2.2" fill="#FFC66E"/>
-                </g>
-            </svg>
-        </span>
-        <span class="brand-copy"><h1>多彩词汇</h1><span>Lexicon Studio <i>·</i> 11</span></span>
-        <span class="cloud-status" id="cloudStatus" role="status" aria-live="polite">登录后同步词表</span>
+        <span class="brand-mark" aria-hidden="true"><img src="assets/huanyu-wentong-mark-transparent.png" alt=""></span>
+        <span class="brand-copy"><h1><span class="brand-name">寰宇文通</span><span class="brand-wordmark" aria-hidden="true"><span class="glyph"></span><span class="glyph"></span><span class="glyph"></span><span class="glyph"></span></span></h1><span>Lexicon Studio <i>·</i> 11</span></span>
+        <div class="workspace-tools" role="group" aria-label="词库与外观工具">
+            <button class="workspace-tool" id="workspaceAccount" type="button" aria-label="账号与同步" disabled><span class="workspace-tool-icon" aria-hidden="true">☁</span><span class="tool-label" id="workspaceAccountLabel">登录同步</span></button>
+            <button class="workspace-tool" id="workspaceVocab" type="button" aria-label="打开我的词库" disabled><span class="workspace-tool-icon" aria-hidden="true">▤</span><span class="tool-label">我的词库</span></button>
+            <div class="workspace-reading-size" role="group" aria-label="解析字号">
+                <button id="workspaceReadingDown" type="button" aria-label="缩小解析字号" disabled>A−</button>
+                <output id="workspaceReadingSizeValue" aria-live="polite">110%</output>
+                <button id="workspaceReadingUp" type="button" aria-label="放大解析字号" disabled>A+</button>
+            </div>
+            <button class="workspace-tool" id="workspaceTheme" type="button" aria-label="切换亮色/暗色主题" disabled><span class="workspace-tool-icon" id="workspaceThemeIcon" aria-hidden="true">☾</span><span class="tool-label">外观</span></button>
+            <span class="cloud-status" id="cloudStatus" role="status" aria-live="polite">登录后同步词表</span>
+        </div>
         <button type="button" data-view="list" aria-pressed="false">仅词表</button>
         <button type="button" data-view="split" aria-pressed="true">双栏</button>
         <button type="button" data-view="dictionary" aria-pressed="false">仅查词</button>
@@ -367,6 +397,7 @@
                     <button id="restoreArchiveButton" type="button">导入旧存档</button>
                     <input class="file-input" id="archiveInput" type="file" accept=".json,application/json" aria-label="选择旧词表存档">
                     <button id="cleanListButton" type="button">清理疑似标题</button>
+                    <button id="newBrowseRoundButton" type="button" title="为当前词表开始新一轮浏览，保留历史浏览时间">开始新一轮</button>
                 </div>
                 <form class="add-form" id="addForm">
                     <input id="newWord" name="word" maxlength="200" placeholder="单词或短语" required aria-label="新词条">
@@ -386,11 +417,17 @@
                 </div>
                 <div class="filter-row" role="group" aria-label="词条筛选">
                     <button class="filter" type="button" data-filter="all" aria-pressed="true">全部</button>
+                    <button class="filter" type="button" data-filter="unviewed" aria-pressed="false">未浏览</button>
+                    <button class="filter" type="button" data-filter="viewed" aria-pressed="false">已浏览</button>
                     <button class="filter" type="button" data-filter="favorite" aria-pressed="false">已收藏</button>
                     <button class="filter" type="button" data-filter="marked" aria-pressed="false">已标记</button>
                     <span class="count" id="count">0 个词条</span>
                 </div>
                 </div></div></div>
+            <div class="browse-progress" id="browseProgress">
+                <div class="browse-progress-head"><span id="browseProgressText">本轮已浏览 0 / 0 · 停留约 3 秒记录</span><div class="browse-shortcuts"><button id="browseUnviewedShortcut" type="button" aria-pressed="false">未浏览</button><button id="browseViewedShortcut" type="button" aria-pressed="false">已浏览</button></div></div>
+                <meter id="browseProgressMeter" min="0" max="1" value="0" aria-label="本轮浏览进度"></meter>
+            </div>
             <div class="vocab-batch-bar" id="vocabBatchBar" hidden>
                 <button type="button" id="batchModeToggle">批量管理</button>
                 <button type="button" id="vocabExportButton" title="导出生词表，包含加入时间与来源">导出 CSV</button>
@@ -405,7 +442,7 @@
         </section>
         <div class="divider" id="divider" role="separator" aria-label="调整左右宽度" aria-orientation="vertical" aria-controls="library dictionaryPane" aria-valuemin="0" aria-valuemax="100" aria-valuenow="40" tabindex="0"></div>
         <section class="dictionary" id="dictionaryPane" aria-label="词汇解析">
-            <iframe id="dictionaryFrame" title="多彩词汇解析 v11"></iframe>
+            <iframe id="dictionaryFrame" title="词义深读 · Word Insight"></iframe>
         </section>
     </main>
     <div class="action-menu" id="actionMenu" role="menu" aria-label="词条操作">
@@ -444,6 +481,7 @@
         const CONTROLS_KEY = 'dictionary_workspace_controls_v1';
         const NOTES_KEY = 'dictionary_workspace_hide_notes_v1';
         const FILE_FAVORITES_KEY = 'dictionary_workspace_file_favorites_v1';
+        const BROWSE_DWELL_MS = 3000;
         const VOCAB_LIST_ID = WorkspaceSyncCore.VOCAB_LIST_ID;
         const CHANNEL = 'dictionary-workspace-v1';
         const fileMode = location.protocol === 'file:';
@@ -455,6 +493,7 @@
         let archiveKey = 'workspace';
         let saveQueue = Promise.resolve(true);
         let visibleRows = [], renderedRows = 0, lastRenderedGroup = null;
+        let browseTimer = 0, browseFrame = 0, browseFilterStale = false;
         let vocabularyKeys = new Set();
         const shuffleRanks = new Map();
         let loadObserver;
@@ -468,6 +507,89 @@
         }
 
         function currentList() { return state.lists.find(list => list.id === state.selected); }
+        function wasViewed(entry, list = currentList()) {
+            return Number(entry?.viewedAt || 0) > Number(list?.browseRoundStartedAt || 0);
+        }
+        function viewedDot() {
+            const dot = document.createElement('span');
+            dot.className = 'viewed';
+            dot.setAttribute('aria-hidden', 'true');
+            dot.title = '已浏览';
+            return dot;
+        }
+        function wordButtonLabel(entry, viewed = wasViewed(entry)) {
+            const action = state.selected === VOCAB_LIST_ID && state.batchSelecting ? '选择' : '查询';
+            return `${viewed ? '已浏览，' : ''}${action} ${entry.word}`;
+        }
+        function updateBrowseProgress() {
+            const list = currentList();
+            const total = list?.entries.length || 0;
+            const viewed = list?.entries.reduce((count, entry) => count + Number(wasViewed(entry, list)), 0) || 0;
+            $('browseProgressText').textContent = `本轮已浏览 ${viewed} / ${total} · 停留约 3 秒记录`;
+            $('browseProgressMeter').max = Math.max(1, total);
+            $('browseProgressMeter').value = viewed;
+            document.querySelector('[data-filter="unviewed"]').textContent = `未浏览 ${total - viewed}`;
+            document.querySelector('[data-filter="viewed"]').textContent = `已浏览 ${viewed}`;
+            $('browseUnviewedShortcut').textContent = `${browseFilterStale && state.filter === 'unviewed' ? '刷新未浏览' : '未浏览'} ${total - viewed}`;
+            $('browseViewedShortcut').textContent = `已浏览 ${viewed}`;
+            $('browseUnviewedShortcut').disabled = !total;
+            $('browseViewedShortcut').disabled = !total;
+            $('browseUnviewedShortcut').setAttribute('aria-pressed', String(state.filter === 'unviewed'));
+            $('browseViewedShortcut').setAttribute('aria-pressed', String(state.filter === 'viewed'));
+            $('newBrowseRoundButton').disabled = !viewed;
+        }
+        function visibleBrowseRows() {
+            if (document.visibilityState === 'hidden' || !document.hasFocus() || state.view === 'dictionary') return [];
+            const library = $('library');
+            const libraryRect = library.getBoundingClientRect();
+            if (libraryRect.width < 40 || libraryRect.height < 40) return [];
+            const top = Math.max(libraryRect.top, $('controlsBar').getBoundingClientRect().bottom) + 4;
+            const bottom = libraryRect.bottom;
+            if (bottom <= top) return [];
+            const result = [];
+            for (const row of $('entries').querySelectorAll('.entry')) {
+                const rect = row.getBoundingClientRect();
+                const visibleHeight = Math.min(rect.bottom, bottom) - Math.max(rect.top, top);
+                if (visibleHeight < rect.height * .65 || rect.width < 1) continue;
+                const index = Number(row.dataset.index);
+                const entry = currentList()?.entries[index];
+                if (entry) result.push({ id: entry.id, index, row });
+            }
+            return result;
+        }
+        function queueBrowseDwell() {
+            clearTimeout(browseTimer);
+            cancelAnimationFrame(browseFrame);
+            browseFrame = requestAnimationFrame(() => {
+                const list = currentList();
+                const candidates = visibleBrowseRows();
+                if (!list || !candidates.length) return;
+                const listId = list.id;
+                const roundStartedAt = list.browseRoundStartedAt || 0;
+                browseTimer = setTimeout(() => {
+                    const activeList = currentList();
+                    if (activeList?.id !== listId || (activeList.browseRoundStartedAt || 0) !== roundStartedAt) return;
+                    const stillVisible = new Set(visibleBrowseRows().map(item => item.id));
+                    const now = Math.max(Date.now(), roundStartedAt + 1);
+                    let changed = false;
+                    for (const { id, index, row } of candidates) {
+                        const entry = activeList.entries[index];
+                        if (!stillVisible.has(id) || entry?.id !== id || wasViewed(entry, activeList)) continue;
+                        entry.viewedAt = now;
+                        entry.updatedAt = Math.max(now, (entry.updatedAt || 0) + 1);
+                        if (row.isConnected && !row.querySelector('.viewed')) {
+                            row.querySelector('.word-line')?.prepend(viewedDot());
+                            row.querySelector('.word-button')?.setAttribute('aria-label', wordButtonLabel(entry, true));
+                        }
+                        changed = true;
+                    }
+                    if (changed) {
+                        if (state.filter === 'unviewed') browseFilterStale = true;
+                        save(); updateBrowseProgress();
+                    }
+                }, BROWSE_DWELL_MS);
+            });
+        }
         function vocabularyList() { return state.lists.find(list => list.id === VOCAB_LIST_ID); }
         function isVocabularyList(list) { return list?.id === VOCAB_LIST_ID; }
         function ensureVocabularyList() {
@@ -583,6 +705,49 @@
         }
         function favoriteKey(word) { return /[\u3400-\u9fff]/.test(word) ? word : word.toLowerCase(); }
         function isFavorite(word, saved) { return Object.prototype.hasOwnProperty.call(saved, favoriteKey(word)); }
+        const wordLayoutAnimations = new Map();
+        function updateWordColumns() {
+            const workspace = $('workspace');
+            const library = $('library');
+            const entries = $('entries');
+            const workspaceWidth = workspace.getBoundingClientRect().width;
+            const paneWidth = library.getBoundingClientRect().width;
+            if (!workspaceWidth || !paneWidth) return;
+            // Five equal-width bands follow the divider; keep each card about 135px wide or wider.
+            const columns = window.matchMedia('(max-width: 600px)').matches ? 1 : Math.max(1, Math.min(
+                5,
+                Math.round(5 * paneWidth / workspaceWidth),
+                Math.floor((paneWidth - 60) / 145)
+            ));
+            if (Number(entries.style.getPropertyValue('--word-columns')) === columns) return;
+
+            const canAnimate = !window.matchMedia('(prefers-reduced-motion: reduce)').matches && typeof entries.animate === 'function';
+            const libraryRect = library.getBoundingClientRect();
+            const previous = canAnimate ? new Map(Array.from(entries.children, item => [item, item.getBoundingClientRect()])
+                .filter(([, rect]) => rect.bottom >= libraryRect.top && rect.top <= libraryRect.bottom)) : null;
+            for (const animation of wordLayoutAnimations.values()) animation.cancel();
+            wordLayoutAnimations.clear();
+            entries.style.setProperty('--word-columns', String(columns));
+            if (!previous) return;
+            for (const [item, before] of previous) {
+                const after = item.getBoundingClientRect();
+                const dx = before.left - after.left;
+                const dy = before.top - after.top;
+                if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
+                const animation = item.animate([
+                    { transform: `translate(${dx}px, ${dy}px)` },
+                    { transform: 'translate(0, 0)' }
+                ], { duration: 280, easing: 'cubic-bezier(.2,.7,.2,1)' });
+                wordLayoutAnimations.set(item, animation);
+                animation.onfinish = () => { if (wordLayoutAnimations.get(item) === animation) wordLayoutAnimations.delete(item); };
+            }
+        }
+        function observeWordColumns() {
+            const update = () => { updateWordColumns(); queueBrowseDwell(); };
+            if (typeof ResizeObserver === 'function') new ResizeObserver(update).observe($('library'));
+            else window.addEventListener('resize', update);
+            updateWordColumns();
+        }
         function setView(view) {
             state.view = view;
             const workspace = $('workspace');
@@ -591,12 +756,13 @@
             $('library').inert = view === 'dictionary';
             $('dictionaryPane').inert = view === 'list';
             const divider = $('divider');
-            divider.tabIndex = view === 'split' ? 0 : -1;
-            divider.setAttribute('aria-hidden', String(view !== 'split'));
+            divider.tabIndex = 0;
+            divider.setAttribute('aria-hidden', 'false');
             divider.setAttribute('aria-valuenow', String(Math.round(view === 'list' ? 100 : view === 'dictionary' ? 0 : state.splitPercent)));
             document.querySelectorAll('.modebar [data-view]').forEach(button =>
                 button.setAttribute('aria-pressed', String(button.dataset.view === view)));
             localStorage.setItem(VIEW_KEY, view);
+            queueBrowseDwell();
         }
         function setHeaderCollapsed(collapsed) {
             state.headerCollapsed = collapsed;
@@ -614,6 +780,7 @@
             $('controlsToggle').title = collapsed ? '展开筛选与管理' : '收起筛选与管理';
             $('controlsDetails').inert = collapsed;
             localStorage.setItem(CONTROLS_KEY, String(collapsed));
+            queueBrowseDwell();
         }
         function observeStickyControls() {
             const controls = $('controlsBar');
@@ -817,13 +984,13 @@
             wordButton.className = 'word-button';
             wordButton.setAttribute('role', 'button');
             wordButton.tabIndex = 0;
-            wordButton.setAttribute('aria-label', state.selected === VOCAB_LIST_ID && state.batchSelecting
-                ? `选择 ${entry.word}` : `查询 ${entry.word}`);
+            wordButton.setAttribute('aria-label', wordButtonLabel(entry));
             const line = document.createElement('span');
             line.className = 'word-line';
             const word = document.createElement('span');
             word.className = 'word';
             word.textContent = entry.word;
+            if (wasViewed(entry)) line.append(viewedDot());
             line.append(word);
             if (isFavorite(entry.word, saved)) {
                 const star = document.createElement('span');
@@ -898,6 +1065,7 @@
                 container.append(fragment);
                 loadObserver.observe(more);
             } else container.append(fragment);
+            queueBrowseDwell();
         }
 
         function randomRanksFor(list) {
@@ -915,6 +1083,9 @@
         }
 
         function render(reset = false) {
+            clearTimeout(browseTimer);
+            cancelAnimationFrame(browseFrame);
+            browseFilterStale = false;
             const list = currentList();
             if (!isVocabularyList(list)) {
                 state.batchSelecting = false; state.selectedVocabularyIds.clear();
@@ -933,6 +1104,7 @@
                 container.innerHTML = '<div class="empty"><strong>从你的词表开始</strong>选择 XLSX、CSV 或 TXT 文件，导入后即可逐词查询。</div>';
                 $('count').textContent = '0 个词条';
                 $('listCount').textContent = '0 个词条';
+                updateBrowseProgress();
                 updateBatchBar();
                 return;
             }
@@ -955,6 +1127,8 @@
                 if (query && !`${entry.word} ${entry.note || ''}`.toLocaleLowerCase().includes(query)) return;
                 if (state.filter === 'favorite' && !isFavorite(entry.word, saved)) return;
                 if (state.filter === 'marked' && !entry.marked) return;
+                if (state.filter === 'unviewed' && wasViewed(entry, list)) return;
+                if (state.filter === 'viewed' && !wasViewed(entry, list)) return;
                 visibleRows.push({ entry, index });
             });
             if (!visibleRows.length) container.innerHTML = state.selected === VOCAB_LIST_ID && !list.entries.length
@@ -965,6 +1139,8 @@
                 $('library').scrollTop = previousScroll;
             }
             $('count').textContent = `${visibleRows.length} / ${list.entries.length} 个词条`;
+            updateBrowseProgress();
+            queueBrowseDwell();
             updateBatchBar();
         }
         function showFirstVisibleEntry() {
@@ -972,6 +1148,22 @@
             const controlsHeight = $('controlsBar').getBoundingClientRect().height;
             const offset = $('entries').getBoundingClientRect().top - library.getBoundingClientRect().top - controlsHeight - 16;
             library.scrollTop += offset;
+        }
+        function setBrowseFilter(filter) {
+            state.filter = filter;
+            if (state.batchSelecting) state.selectedVocabularyIds.clear();
+            document.querySelectorAll('.filter').forEach(button =>
+                button.setAttribute('aria-pressed', String(button.dataset.filter === filter)));
+            render(true);
+            showFirstVisibleEntry();
+        }
+        function startNewBrowseRound() {
+            const list = currentList();
+            if (!list || !list.entries.some(entry => wasViewed(entry, list))) return;
+            if (!confirm(`为“${list.name}”开始新一轮浏览？本轮已浏览数量会重新计数，历史浏览时间仍会保留。`)) return;
+            const lastViewed = list.entries.reduce((latest, entry) => Math.max(latest, entry.viewedAt || 0), 0);
+            list.browseRoundStartedAt = Math.max(Date.now(), lastViewed + 1, (list.browseRoundStartedAt || 0) + 1);
+            save(); setBrowseFilter('unviewed'); notify('已开始新一轮，全部词条重新进入未浏览');
         }
 
         function frameWindow() {
@@ -983,6 +1175,18 @@
 
         function postToFrame(type, data = {}) {
             $('dictionaryFrame').contentWindow?.postMessage({ channel: CHANNEL, type, ...data }, '*');
+        }
+
+        function updateWorkspaceTools(message) {
+            $('workspaceAccountLabel').textContent = message.accountLabel === '已同步' ? '已同步' : '登录同步';
+            $('workspaceReadingSizeValue').textContent = /^\d{2,3}%$/.test(message.readingSize) ? message.readingSize : '110%';
+            $('workspaceReadingDown').disabled = !message.canDecrease;
+            $('workspaceReadingUp').disabled = !message.canIncrease;
+            $('workspaceThemeIcon').textContent = message.theme === 'dark' ? '☀' : '☾';
+            document.documentElement.dataset.theme = message.theme === 'dark' ? 'dark' : 'light';
+            $('workspaceAccount').disabled = false;
+            $('workspaceVocab').disabled = false;
+            $('workspaceTheme').disabled = false;
         }
 
         function centerRightSearch() {
@@ -1191,8 +1395,26 @@
         }
 
         function installEvents() {
+            $('library').addEventListener('scroll', queueBrowseDwell, { passive: true });
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'hidden') {
+                    clearTimeout(browseTimer); cancelAnimationFrame(browseFrame);
+                } else queueBrowseDwell();
+            });
+            window.addEventListener('blur', () => { clearTimeout(browseTimer); cancelAnimationFrame(browseFrame); });
+            window.addEventListener('focus', queueBrowseDwell);
             document.querySelectorAll('.modebar [data-view]').forEach(button =>
                 button.addEventListener('click', () => setView(button.dataset.view)));
+            const openFramePanel = type => {
+                if (window.matchMedia('(max-width: 600px)').matches) setView('dictionary');
+                else if (state.view === 'list') setView('split');
+                postToFrame(type);
+            };
+            $('workspaceAccount').addEventListener('click', () => openFramePanel('open-account'));
+            $('workspaceVocab').addEventListener('click', () => openFramePanel('open-vocab'));
+            $('workspaceReadingDown').addEventListener('click', () => postToFrame('adjust-reading-size', { direction: -1 }));
+            $('workspaceReadingUp').addEventListener('click', () => postToFrame('adjust-reading-size', { direction: 1 }));
+            $('workspaceTheme').addEventListener('click', () => postToFrame('toggle-theme'));
             $('headerToggle').addEventListener('click', () => setHeaderCollapsed(!state.headerCollapsed));
             $('controlsToggle').addEventListener('click', () => setControlsCollapsed(!state.controlsCollapsed));
             $('listQuickToggle').addEventListener('click', () => setListPopover(!$('listPopover').classList.contains('open')));
@@ -1238,6 +1460,9 @@
                 list.entries = kept;
                 save(); refreshPicker(); render(); notify(`已清理 ${removed.length} 个疑似标题`);
             });
+            $('newBrowseRoundButton').addEventListener('click', startNewBrowseRound);
+            $('browseUnviewedShortcut').addEventListener('click', () => setBrowseFilter('unviewed'));
+            $('browseViewedShortcut').addEventListener('click', () => setBrowseFilter('viewed'));
             $('sampleButton').addEventListener('click', () => {
                 const entries = WordList.parseTxt('# 示例词表\n1. serendipity — 意外发现美好事物的能力\n2. resilient — 有韧性的\n3. in a nutshell — 简言之', '示例');
                 const id = `sample-${Date.now()}`;
@@ -1293,13 +1518,7 @@
                 render(true);
                 showFirstVisibleEntry();
             });
-            document.querySelectorAll('.filter').forEach(button => button.addEventListener('click', () => {
-                state.filter = button.dataset.filter;
-                if (state.batchSelecting) state.selectedVocabularyIds.clear();
-                document.querySelectorAll('.filter').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
-                render(true);
-                showFirstVisibleEntry();
-            }));
+            document.querySelectorAll('.filter').forEach(button => button.addEventListener('click', () => setBrowseFilter(button.dataset.filter)));
             $('entries').addEventListener('click', event => {
                 const row = event.target.closest('.entry');
                 if (!row) return;
@@ -1382,8 +1601,12 @@
                 render();
             });
             window.addEventListener('message', event => {
-                if (!fileMode || event.source !== $('dictionaryFrame').contentWindow || event.data?.channel !== CHANNEL) return;
+                if (event.source !== $('dictionaryFrame').contentWindow || event.data?.channel !== CHANNEL) return;
                 const message = event.data;
+                if (message.type === 'ui-state') {
+                    updateWorkspaceTools(message);
+                    return;
+                }
                 if (message.type === 'ready') {
                     state.frameReady = true;
                     requestFavorites();
@@ -1391,7 +1614,10 @@
                         postToFrame('query', { word: state.pendingQuery });
                         state.pendingQuery = '';
                     }
-                } else if (message.type === 'favorites' && Array.isArray(message.entries)) {
+                    return;
+                }
+                if (!fileMode) return;
+                if (message.type === 'favorites' && Array.isArray(message.entries)) {
                     for (const [word, saved] of message.entries) {
                         if (saved) state.fileFavorites[word] = true;
                         else delete state.fileFavorites[word];
@@ -1431,15 +1657,30 @@
             const divider = $('divider');
             const workspace = $('workspace');
             let dragging = false;
+            let resizeStarted = false;
+            let pointerStartX = 0;
+            let dragStartView = 'split';
             divider.addEventListener('pointerdown', event => {
-                if (event.button !== 0 || state.view !== 'split') return;
+                if (dragging || event.button !== 0) return;
                 event.preventDefault();
                 dragging = true;
-                workspace.classList.add('resizing');
+                resizeStarted = false;
+                pointerStartX = event.clientX;
+                dragStartView = state.view;
                 divider.setPointerCapture(event.pointerId);
             });
             divider.addEventListener('pointermove', event => {
                 if (!dragging) return;
+                if (!resizeStarted) {
+                    if (Math.abs(event.clientX - pointerStartX) < 3) return;
+                    resizeStarted = true;
+                    if (dragStartView !== 'split') {
+                        const startPercent = dragStartView === 'list' ? 100 : 0;
+                        workspace.style.setProperty('--left-width', `calc(${startPercent}% - ${8 * startPercent / 100}px)`);
+                    }
+                    workspace.classList.add('resizing');
+                    workspace.dataset.view = 'split';
+                }
                 const rect = workspace.getBoundingClientRect();
                 const percent = Math.max(0, Math.min(100, (event.clientX - rect.left) / rect.width * 100));
                 workspace.style.setProperty('--left-width', `calc(${percent}% - ${8 * percent / 100}px)`);
@@ -1449,9 +1690,11 @@
                 if (!dragging) return;
                 dragging = false;
                 if (divider.hasPointerCapture(event.pointerId)) divider.releasePointerCapture(event.pointerId);
+                if (!resizeStarted) return;
+                resizeStarted = false;
                 if (event.type === 'pointercancel') {
                     workspace.classList.remove('resizing');
-                    setView('split');
+                    setView(dragStartView);
                     return;
                 }
                 const rect = workspace.getBoundingClientRect();
@@ -1471,12 +1714,12 @@
                 if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
                 event.preventDefault();
                 const step = event.shiftKey ? 10 : 2;
+                const current = state.view === 'list' ? 100 : state.view === 'dictionary' ? 0 : state.splitPercent;
                 const next = event.key === 'Home' ? 0 : event.key === 'End' ? 100
-                    : Math.max(0, Math.min(100, state.splitPercent + (event.key === 'ArrowRight' ? step : -step)));
+                    : Math.max(0, Math.min(100, current + (event.key === 'ArrowRight' ? step : -step)));
                 if (next === 0 || next === 100) {
                     const view = next === 0 ? 'dictionary' : 'list';
                     setView(view);
-                    document.querySelector(`.modebar [data-view="${view}"]`).focus();
                 }
                 else {
                     state.splitPercent = next;
@@ -1530,7 +1773,7 @@
         setHideNotes(state.hideNotes);
         $('sortSelect').value = state.sort;
         $('addForm').inert = true;
-        refreshPicker(); render(); installEvents();
+        refreshPicker(); render(); installEvents(); observeWordColumns();
         $('dictionaryFrame').src = 'dictionary_workspace_right.html';
         window.dispatchEvent(new Event('wordlist:ready'));
         }

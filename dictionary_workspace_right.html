@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AI 智能词汇解析 v11</title>
+    <title>词义深读 · Word Insight</title>
     <style>
         /* ======== 亮色主题 (Apple-inspired) ======== */
         :root {
@@ -1664,6 +1664,8 @@
         .result-heading { margin-bottom: 22px; padding-bottom: 22px; border-bottom: 1px solid var(--border-color); }
         .result-toolbar { margin: 0 0 26px; }
         .result-toolbar .btn-secondary { background: var(--surface-soft); box-shadow: none; }
+        .regeneration-actions { display: flex; justify-content: flex-end; gap: 10px; max-width: 790px; margin: 0 auto 18px; }
+        .regeneration-actions[hidden], #regenerateBtn[hidden], #directGenerateBtn[hidden] { display: none; }
         #resultContent { max-width: 790px; margin: 0 auto; color: var(--text-main); font-family: var(--reading-font); font-size: var(--reading-scale); word-spacing: 0.08em; }
         #resultContent :is(code, pre, .exam-tag) { font-family: var(--reading-font); }
         #result h1, #result h2, #result h3 { font-family: inherit; letter-spacing: -.04em; }
@@ -1890,8 +1892,8 @@
             </svg>
         </span>
         <div class="brand-copy">
-            <h1>多彩词汇</h1>
-            <span>Lexicon Studio <i>·</i> 11</span>
+            <h1>词义深读</h1>
+            <span>Word Insight <i>·</i> 11</span>
         </div>
     </div>
     <div class="nav-actions">
@@ -1945,6 +1947,7 @@
                 <span>粘贴并查询</span>
             </button>
             <button class="action-btn" id="searchBtn" onclick="manualSearch()">生成解析 <span aria-hidden="true">↗</span></button>
+            <button class="btn-secondary" id="directGenerateBtn" type="button" onclick="analyzeWord(0, { skipCloud: true })" hidden>直接生成</button>
         </div>
         <div class="search-footer"><span>支持英文词汇、短语与中文表达</span><span>按 Enter 快速查询</span></div>
         <div class="api-settings">
@@ -1981,6 +1984,11 @@
             </div>
             <button class="btn-secondary" onclick="copyResult()">复制结果</button>
             <button class="btn-secondary" id="favoriteBtn" onclick="toggleCurrentFavorite()" aria-pressed="false" style="display:none;">☆ 收藏</button>
+            <button class="btn-secondary" id="regenerateBtn" type="button" onclick="regenerateCurrentWord()" hidden>重新生成</button>
+        </div>
+        <div class="regeneration-actions" id="regenerationActions" hidden>
+            <button class="btn-secondary" type="button" onclick="discardRegeneration()">保留原解析</button>
+            <button class="action-btn btn-sm" type="button" onclick="acceptRegeneration()">采用新解析</button>
         </div>
         <div id="resultContent"></div>
     </div>
@@ -2008,23 +2016,23 @@
 
 <!-- 生词本弹窗 -->
 <div class="modal-overlay" id="vocabModal" onclick="handleModalOverlayClick(event)" aria-hidden="true">
-    <div class="modal-content" role="dialog" aria-modal="true" aria-label="本地生词本" onclick="event.stopPropagation()">
+    <div class="modal-content" role="dialog" aria-modal="true" aria-label="我的词库" onclick="event.stopPropagation()">
         <div class="modal-header">
             <h2>我的词库 <span class="vocab-count">(<span id="vocabCount">0</span>)</span></h2>
             <button class="modal-close" onclick="closeVocabBook()" aria-label="关闭弹窗">×</button>
         </div>
         <div class="modal-body" id="vocabModalBody">
             <div class="vocab-controls">
-                <input type="text" class="vocab-search" id="vocabSearch" placeholder="搜索已缓存的内容..." maxlength="64" oninput="filterVocabBook()">
+                <input type="text" class="vocab-search" id="vocabSearch" placeholder="搜索本机记录..." maxlength="64" oninput="filterVocabBook()">
                 <button class="btn-secondary" onclick="exportVocab()">
                     导出词条
                 </button>
                 <button class="btn-secondary" onclick="clearAllVocab()">
-                    清空缓存
+                    清空本机缓存
                 </button>
             </div>
             <div class="vocab-tabs" role="tablist" aria-label="词库分类">
-                <button class="vocab-tab active" data-view="cached" onclick="setVocabView('cached')" role="tab" aria-selected="true">查询缓存</button>
+                <button class="vocab-tab active" data-view="cached" onclick="setVocabView('cached')" role="tab" aria-selected="true">本机最近解析</button>
                 <button class="vocab-tab" data-view="favorites" onclick="setVocabView('favorites')" role="tab" aria-selected="false">已收藏 <span id="favoriteCount">0</span></button>
                 <button class="vocab-tab" data-view="due" onclick="setVocabView('due')" role="tab" aria-selected="false">待复习 <span id="dueCount">0</span></button>
             </div>
@@ -2044,7 +2052,7 @@
 </div>
 
 <!-- 侧边悬浮清理按钮 -->
-<button class="side-sweep-btn" onclick="clearQueryCache()" title="清理查询缓存" aria-label="清理查询缓存">⌫</button>
+<button class="side-sweep-btn" onclick="clearQueryCache()" title="清理本机查询缓存" aria-label="清理本机查询缓存">⌫</button>
 
 <!-- 侧边快捷查询与返回搜索栏 -->
 <button class="quick-search-jump quick-favorite" id="quickFavorite" type="button" onclick="if (!consumeQuickActionLongPress(this)) toggleQuickFavorite()" data-tooltip="收藏当前词条" aria-label="收藏当前词条" aria-pressed="false" aria-hidden="true" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m12 2.8 2.86 5.8 6.4.93-4.63 4.51 1.1 6.38L12 17.4l-5.73 3.02 1.1-6.38L2.74 9.53l6.4-.93L12 2.8Z"/></svg></button>
@@ -2083,6 +2091,8 @@
     const MAX_INPUT_LENGTH = 200;  // 支持短语和短句
     const MAX_HISTORY_SIZE = 50;
     const MAX_CACHE_SIZE = 200;
+    const cloudBoot = typeof indexedDB === 'undefined' ? null :
+        new Promise(resolve => { window.markLexiconCloudReady = resolve; });
     const STORAGE_KEYS = {
         API_KEY: 'deepseek_api_key_v5',
         THEME: 'color_theme_v5',
@@ -2106,6 +2116,7 @@
     let isManualSearch = true; // 区分手动搜索 vs 结果区引申查询
     let requestGeneration = 0;
     let currentResultWord = '';
+    let pendingRegeneration = null;
     let activeQueryWord = '';
     let favoriteEntries = Object.create(null);
     let vocabView = 'cached';
@@ -2814,6 +2825,9 @@
     function isSingleEnglishWord(word) {
         return !hasChinese(word) && !/\s/.test(word);
     }
+    function isCloudDictionaryWord(word) {
+        return /^[a-z]+$/i.test(word);
+    }
 
     function promptVersionFor(word) {
         return isSingleEnglishWord(word) ? SINGLE_WORD_PROMPT_VERSION : PROMPT_VERSION;
@@ -2860,6 +2874,59 @@
         if (!legacy) return null;
         const html = sanitizeLegacyHtml(legacy);
         return html.trim() ? { html, record: null } : null;
+    }
+    function cacheCloudResultLocally(word, record) {
+        try {
+            localStorage.setItem(STORAGE_KEYS.MARKDOWN_CACHE_PREFIX + word,
+                JSON.stringify({ ...record, cached_at: Date.now() }));
+            evictOldCache();
+            return true;
+        } catch { return false; }
+    }
+    function touchLocalCache(word) {
+        const key = STORAGE_KEYS.MARKDOWN_CACHE_PREFIX + word;
+        try {
+            const record = JSON.parse(localStorage.getItem(key));
+            if (record?.content && Date.now() - (record.cached_at || 0) > 60000) {
+                localStorage.setItem(key, JSON.stringify({ ...record, cached_at: Date.now() }));
+            }
+        } catch { /* 旧格式仍可查看 */ }
+    }
+    function updateRegenerateButton() {
+        document.getElementById('regenerateBtn').hidden = !currentResultWord ||
+            !isCloudDictionaryWord(currentResultWord) || !!pendingRegeneration;
+    }
+    function regenerateCurrentWord() {
+        if (!currentResultWord || !isCloudDictionaryWord(currentResultWord)) return;
+        if (!getApiKey()) { showStatus('请先配置 DeepSeek API Key，再重新生成', 'error'); return; }
+        document.getElementById('wordInput').value = currentResultWord;
+        void analyzeWord(0, { force: true, previousHtml: document.getElementById('resultContent').innerHTML });
+    }
+    function acceptRegeneration() {
+        if (!pendingRegeneration || currentResultWord !== pendingRegeneration.word) return;
+        const { word, record, html } = pendingRegeneration;
+        pendingRegeneration = null;
+        document.getElementById('regenerationActions').hidden = true;
+        document.getElementById('resultContent').innerHTML = html;
+        makeWordsClickable(document.getElementById('resultContent'));
+        buildTOC();
+        const saved = addHistory(word, record);
+        pushNavState(word, html);
+        currentResultWord = word;
+        updateFavoriteButton(); updateRegenerateButton();
+        showStatus(saved ? '已采用新解析，云端正在同步' : '已采用新解析，但本机缓存空间不足；云端同步将继续尝试', saved ? 'success' : 'error');
+    }
+    function discardRegeneration() {
+        if (!pendingRegeneration) return;
+        const { word, previousHtml } = pendingRegeneration;
+        pendingRegeneration = null;
+        document.getElementById('regenerationActions').hidden = true;
+        document.getElementById('resultContent').innerHTML = previousHtml;
+        makeWordsClickable(document.getElementById('resultContent'));
+        buildTOC();
+        currentResultWord = word;
+        updateFavoriteButton(); updateRegenerateButton();
+        showStatus('已保留原解析', 'success');
     }
 
     function hasCachedWord(word) {
@@ -2932,6 +2999,8 @@
 
         navLocked = true;
         cancelActiveRequest();
+        pendingRegeneration = null;
+        document.getElementById('regenerationActions').hidden = true;
         setTimeout(() => { navLocked = false; }, 300);
 
         navIndex = index;
@@ -2953,7 +3022,7 @@
             hideStatus();
             activeQueryWord = '';
             currentResultWord = entry.word;
-            updateFavoriteButton();
+            updateFavoriteButton(); updateRegenerateButton();
         } else {
             // 缓存未命中（极端情况），当作全新手动搜索
             document.getElementById('wordInput').value = entry.word;
@@ -3079,7 +3148,7 @@
                     navStack = [{ word, html: cached.html }];
                     navIndex = 0;
                     currentResultWord = word;
-                    updateFavoriteButton();
+                    updateFavoriteButton(); updateRegenerateButton();
                     saveNavStack();
                     updateNavButtons();
                     try { history.replaceState({ navIndex: 0 }, '', window.location.href); } catch (e) {}
@@ -3120,7 +3189,8 @@
         let cacheSaved = true;
         if (record && typeof record === 'object') {
             try {
-                localStorage.setItem(STORAGE_KEYS.MARKDOWN_CACHE_PREFIX + word, JSON.stringify(record));
+                localStorage.setItem(STORAGE_KEYS.MARKDOWN_CACHE_PREFIX + word,
+                    JSON.stringify({ ...record, cached_at: Date.now() }));
                 localStorage.removeItem(STORAGE_KEYS.WORD_CACHE_PREFIX + word);
                 localStorage.removeItem(STORAGE_KEYS.STRUCTURED_CACHE_PREFIX + word);
             } catch (e) {
@@ -3148,25 +3218,20 @@
     function evictOldCache() {
         const cacheKeys = getAllCachedWords();
         if (cacheKeys.length <= MAX_CACHE_SIZE) return;
-
-        const historySet = new Set(searchHistory);
-        const toEvict = cacheKeys.filter(w => !historySet.has(w));
-        if (toEvict.length === 0) {
-            const oldest = cacheKeys.filter(w => !searchHistory.slice(0, 10).includes(w));
-            if (oldest.length > 0) {
-                deleteCachedRecord(oldest[0]);
-            }
-        } else {
-            const evictCount = Math.min(5, cacheKeys.length - MAX_CACHE_SIZE);
-            for (let i = 0; i < evictCount && i < toEvict.length; i++) {
-                deleteCachedRecord(toEvict[i]);
-            }
-        }
+        const lastUsed = word => {
+            try {
+                const record = JSON.parse(localStorage.getItem(STORAGE_KEYS.MARKDOWN_CACHE_PREFIX + word));
+                return record.cached_at || record.saved_at || 0;
+            } catch { return 0; }
+        };
+        cacheKeys.sort((a, b) => lastUsed(a) - lastUsed(b));
+        cacheKeys.slice(0, cacheKeys.length - MAX_CACHE_SIZE).forEach(deleteCachedRecord);
     }
 
     function clearQueryCache() {
-        window.lexiconCloud?.clearQueriesAndHistory();
         cancelActiveRequest();
+        pendingRegeneration = null;
+        document.getElementById('regenerationActions').hidden = true;
         // 清除所有单词查询缓存
         for (let i = localStorage.length - 1; i >= 0; i--) {
             const key = localStorage.key(i);
@@ -3174,9 +3239,6 @@
                 localStorage.removeItem(key);
             }
         }
-        // 清除搜索历史
-        localStorage.removeItem(STORAGE_KEYS.HISTORY);
-        searchHistory = [];
         // 清除导航栈
         localStorage.removeItem(STORAGE_KEYS.NAV_STACK);
         localStorage.removeItem(STORAGE_KEYS.NAV_INDEX);
@@ -3188,9 +3250,8 @@
         document.getElementById('resultContent').innerHTML = '';
         activeQueryWord = '';
         currentResultWord = '';
-        updateFavoriteButton();
+        updateFavoriteButton(); updateRegenerateButton();
         clearResultTOC();
-        renderHistory();
         updateNavButtons();
 
         // 清理完成后的短暂反馈
@@ -3673,8 +3734,8 @@
             if (hasCachedWord(word)) {
                 const deleteButton = document.createElement('button');
                 deleteButton.className = 'cache-delete';
-                deleteButton.textContent = '移除缓存';
-                deleteButton.setAttribute('aria-label', `移除 ${word} 的缓存`);
+                deleteButton.textContent = '移除本机缓存';
+                deleteButton.setAttribute('aria-label', `移除 ${word} 的本机缓存`);
                 deleteButton.onclick = () => deleteCachedWord(word);
                 actions.appendChild(deleteButton);
             }
@@ -3697,10 +3758,6 @@
 
     function deleteCachedWord(word) {
         deleteCachedRecord(word);
-        window.lexiconCloud?.deleteQuery(word);
-        searchHistory = searchHistory.filter(item => item !== word);
-        saveHistory();
-        renderHistory();
         navStack = navStack.filter(entry => entry.word !== word);
         navIndex = Math.min(navIndex, navStack.length - 1);
         saveNavStack();
@@ -3709,7 +3766,7 @@
     }
 
     function clearAllVocab() {
-        if (!confirm('确定要清空全部查询缓存吗？已收藏的词条和复习进度会保留。')) return;
+        if (!confirm('确定要清空本机查询缓存吗？云端词典、收藏和复习进度会保留。')) return;
         clearQueryCache();
         document.getElementById('vocabSearch').value = '';
         refreshVocabGrid();
@@ -3757,8 +3814,11 @@
     }
 
     // ======== 核心：边接收边显示正文 ========
-    async function analyzeWord(retryCount = 0) {
+    async function analyzeWord(retryCount = 0, options = {}) {
         const requestId = cancelActiveRequest();
+        document.getElementById('directGenerateBtn').hidden = true;
+        pendingRegeneration = null;
+        document.getElementById('regenerationActions').hidden = true;
         activeQueryWord = '';
         updateFavoriteButton();
         const apiKey = getApiKey();
@@ -3776,10 +3836,11 @@
         const word = validation.isChinese ? validation.cleaned : validation.cleaned.toLowerCase();
         document.getElementById('wordInput').value = word;
         currentResultWord = '';
-        updateFavoriteButton();
+        updateFavoriteButton(); updateRegenerateButton();
 
-        const cached = getCachedResult(word);
+        const cached = options.force ? null : getCachedResult(word);
         if (cached) {
+            touchLocalCache(word);
             resultContent.innerHTML = cached.html;
             revealResult();
             scrollToElement(resultDiv);
@@ -3788,10 +3849,53 @@
             addHistorySilent(word);
             pushNavState(word, cached.html);
             currentResultWord = word;
-            updateFavoriteButton();
+            updateFavoriteButton(); updateRegenerateButton();
             showStatus('已从本地缓存打开', 'success');
             setTimeout(() => { if (requestId === requestGeneration) hideStatus(); }, 1500);
             return;
+        }
+
+        if (!options.force && !options.skipCloud && isCloudDictionaryWord(word) && !window.lexiconCloud && cloudBoot) {
+            showStatus('正在连接云端词典…', 'loading');
+            await Promise.race([cloudBoot, new Promise(resolve => setTimeout(resolve, 2500))]);
+            if (requestId !== requestGeneration) return;
+            if (!window.lexiconCloud) {
+                document.getElementById('directGenerateBtn').hidden = false;
+                showStatus('云端词典尚未连接，请稍后重试；也可以选择直接生成', 'error');
+                return;
+            }
+        }
+        if (!options.force && !options.skipCloud && isCloudDictionaryWord(word) && window.lexiconCloud?.getQuery) {
+            showStatus('正在查找云端词典…', 'loading');
+            let cloud;
+            let cloudTimer;
+            try {
+                cloud = await Promise.race([
+                    window.lexiconCloud.getQuery(word),
+                    new Promise(resolve => { cloudTimer = setTimeout(() => resolve({ status: 'error', message: '读取超时' }), 8000); })
+                ]);
+            } catch (error) { cloud = { status: 'error', message: error.message }; }
+            finally { clearTimeout(cloudTimer); }
+            if (requestId !== requestGeneration) return;
+            if (cloud?.status === 'error') {
+                document.getElementById('directGenerateBtn').hidden = false;
+                showStatus('云端词典暂时无法读取，请稍后重试；未自动调用 API', 'error');
+                return;
+            }
+            const record = cloud?.record;
+            if (record?.model === MODEL_NAME && isCompatiblePromptVersion(record.prompt_version, word) &&
+                isUsableAnalysisResult(record.content, word, false)) {
+                cacheCloudResultLocally(word, record);
+                const html = renderMarkdownResult(record.content);
+                resultContent.innerHTML = html;
+                revealResult(); scrollToElement(resultDiv);
+                makeWordsClickable(resultContent); buildTOC();
+                addHistorySilent(word); pushNavState(word, html);
+                currentResultWord = word;
+                updateFavoriteButton(); updateRegenerateButton();
+                showStatus('已从云端词典打开，无需调用 API', 'success');
+                return;
+            }
         }
 
         if (!apiKey) {
@@ -3824,6 +3928,14 @@
         };
         const showPartialWarning = message => {
             streamRenderer.finish();
+            if (options.force && options.previousHtml) {
+                resultContent.innerHTML = options.previousHtml;
+                makeWordsClickable(resultContent); buildTOC();
+                currentResultWord = word;
+                updateFavoriteButton(); updateRegenerateButton();
+                showStatus(`${message}；原解析已保留`, 'error');
+                return;
+            }
             if (markdownAcc.trim()) {
                 const warning = document.createElement('p');
                 warning.className = 'stream-warning';
@@ -3919,7 +4031,11 @@
             if (!isUsableAnalysisResult(markdownAcc, word, validation.isChinese)) {
                 if (retryCount === 0) {
                     streamRenderer.dispose();
-                    return await analyzeWord(1);
+                    return await analyzeWord(1, options);
+                }
+                if (options.force && options.previousHtml) {
+                    showPartialWarning(`模型没有正确解析“${word}”`);
+                    return;
                 }
                 resultContent.replaceChildren();
                 resultDiv.style.display = 'none';
@@ -3935,10 +4051,18 @@
             buildTOC();
             const record = { format: 'markdown', prompt_version: promptVersionFor(word),
                 model: MODEL_NAME, saved_at: Date.now(), content: markdownAcc };
+            if (options.force) {
+                pendingRegeneration = { word, record, html: finalHtml, previousHtml: options.previousHtml || '' };
+                document.getElementById('regenerationActions').hidden = false;
+                currentResultWord = word;
+                updateFavoriteButton(); updateRegenerateButton();
+                showStatus('新解析已生成，请选择采用或保留原解析', 'success');
+                return;
+            }
             const cacheSaved = addHistory(word, record);
             pushNavState(word, finalHtml);
             currentResultWord = word;
-            updateFavoriteButton();
+            updateFavoriteButton(); updateRegenerateButton();
             if (cacheSaved) hideStatus();
             else showStatus('解析已显示，但本地存储空间不足，结果未缓存', 'error');
         } catch (error) {
@@ -4704,7 +4828,7 @@
 <script type="module">
     import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
     import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-    import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, addDoc, deleteDoc, getDocs, onSnapshot } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+    import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, addDoc, deleteDoc, getDoc, getDocs, query, orderBy, limit, onSnapshot } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 
     const firebaseConfig = {
         apiKey: 'AIzaSyCwnIOgEkgavgJ8QYuZB2gzoRwtqEzK2TU',
@@ -4728,6 +4852,8 @@
     let unsubscribers = [];
     let pending = [];
     let inFlight = 0;
+    let finishFirstAuth;
+    const firstAuth = new Promise(resolve => { finishFirstAuth = resolve; });
     const migrationKey = uid => `lexicon_cloud_migrated_v1_${uid}`;
     const ownerKey = 'lexicon_cloud_local_owner_v1';
     const path = (uid, group) => collection(db, 'users', uid, group);
@@ -4747,26 +4873,46 @@
     panel.addEventListener('click', event => { if (event.target === panel) showPanel(false); });
     panel.addEventListener('keydown', event => { if (event.key === 'Escape') showPanel(false); });
 
-    async function write(action) {
-        if (!activeUser || !ready) { pending.push(action); return; }
+    async function write(action, uid = activeUser?.uid, allowBeforeReady = false) {
+        if (!uid || activeUser?.uid !== uid) return;
+        if (!ready && !allowBeforeReady) { pending.push({ action, uid }); return; }
         inFlight++;
-        try { await action(activeUser.uid); message(`已登录 ${activeUser.email} · 同步完成`); }
-        catch (error) { pending.push(action); message(`同步暂未完成：${error.message}`, true); }
+        try {
+            await action(uid);
+            if (activeUser?.uid === uid) message(`已登录 ${activeUser.email} · 同步完成`);
+        } catch (error) {
+            if (activeUser?.uid === uid) {
+                pending.push({ action, uid });
+                message(`同步暂未完成：${error.message}`, true);
+            }
+        }
         finally { inFlight--; }
     }
     async function flushPending() {
         const actions = pending.splice(0);
-        for (const action of actions) await write(action);
+        for (const { action, uid } of actions) await write(action, uid);
     }
     window.addEventListener('online', () => { if (ready) void flushPending(); });
     window.lexiconCloud = {
+        async getQuery(word) {
+            await firstAuth;
+            const uid = activeUser?.uid;
+            if (!uid) return { status: 'guest' };
+            try {
+                const snapshot = await getDoc(doc(path(uid, 'queries'), recordId(word)));
+                if (activeUser?.uid !== uid) return { status: 'error', message: '账号已切换' };
+                if (!snapshot.exists() || snapshot.data().deleted) return { status: 'missing' };
+                return { status: 'found', record: snapshot.data().record };
+            } catch (error) { return { status: 'error', message: error.message }; }
+        },
         saveQuery(word, record) {
+            if (!/^[a-z]+$/i.test(word)) return;
             if (!record?.content || new TextEncoder().encode(record.content).length > 900000) return;
             void write(uid => setDoc(doc(path(uid, 'queries'), recordId(word)),
-                { word, record, deleted: false, updatedAt: Date.now() }));
+                { word, record, deleted: false, updatedAt: Date.now() }), activeUser?.uid, true);
         },
         addHistory(word) {
-            void write(uid => addDoc(path(uid, 'history'), { word, at: Date.now() }));
+            void write(uid => setDoc(doc(path(uid, 'history'), recordId(word)), { word, at: Date.now() }));
         },
         saveFavorite(word, entry) {
             void write(uid => setDoc(doc(path(uid, 'favorites'), recordId(word)),
@@ -4776,16 +4922,9 @@
             void write(uid => setDoc(doc(path(uid, 'queries'), recordId(word)),
                 { word, deleted: true, updatedAt: Date.now() }));
         },
-        clearHistory() { void write(uid => removeAll(uid, 'history')); },
-        clearQueriesAndHistory() {
-            void write(async uid => {
-                const queries = await getDocs(path(uid, 'queries'));
-                await Promise.all(queries.docs.map(item => setDoc(item.ref,
-                    { word: item.data().word, deleted: true, updatedAt: Date.now() })));
-                await removeAll(uid, 'history');
-            });
-        }
+        clearHistory() { void write(uid => removeAll(uid, 'history')); }
     };
+    window.markLexiconCloudReady?.();
     async function removeAll(uid, group) {
         const items = await getDocs(path(uid, group));
         await Promise.all(items.docs.map(item => deleteDoc(item.ref)));
@@ -4793,16 +4932,16 @@
 
     async function migrateLocal(uid) {
         if (localStorage.getItem(migrationKey(uid))) return;
-        const [queries, favorites, history] = await Promise.all([
-            getDocs(path(uid, 'queries')), getDocs(path(uid, 'favorites')), getDocs(path(uid, 'history'))
+        const [favorites, history] = await Promise.all([
+            getDocs(path(uid, 'favorites')), getDocs(query(path(uid, 'history'), orderBy('at', 'desc'), limit(MAX_HISTORY_SIZE)))
         ]);
-        const remoteQueries = new Set(queries.docs.map(item => item.id));
         const remoteFavorites = new Set(favorites.docs.map(item => item.id));
         const remoteHistory = new Set(history.docs.map(item => item.data().word));
         const writes = [];
         for (const word of getAllCachedWords()) {
+            if (!/^[a-z]+$/i.test(word)) continue;
             const id = recordId(word);
-            if (remoteQueries.has(id)) continue;
+            if ((await getDoc(doc(path(uid, 'queries'), id))).exists()) continue;
             const cached = getCachedResult(word)?.record;
             if (cached?.content && new TextEncoder().encode(cached.content).length <= 900000) {
                 writes.push(setDoc(doc(path(uid, 'queries'), id),
@@ -4815,7 +4954,7 @@
                 { word, entry, deleted: false, updatedAt: entry.added_at || Date.now() }));
         }
         for (const [index, word] of searchHistory.entries()) {
-            if (!remoteHistory.has(word)) writes.push(addDoc(path(uid, 'history'),
+            if (!remoteHistory.has(word)) writes.push(setDoc(doc(path(uid, 'history'), recordId(word)),
                 { word, at: Date.now() - index * 1000 }));
         }
         await Promise.all(writes);
@@ -4836,7 +4975,7 @@
                 updateFavoriteButton();
                 if (document.getElementById('vocabModal').classList.contains('show')) refreshVocabGrid();
             }, onError),
-            onSnapshot(path(uid, 'history'), snapshot => {
+            onSnapshot(query(path(uid, 'history'), orderBy('at', 'desc'), limit(MAX_HISTORY_SIZE)), snapshot => {
                 searchHistory = snapshot.docs.map(item => item.data())
                     .filter(item => typeof item.word === 'string' && Number.isFinite(item.at))
                     .sort((a, b) => b.at - a.at).map(item => item.word)
@@ -4845,23 +4984,11 @@
                 saveHistory();
                 renderHistory();
             }, onError),
-            onSnapshot(path(uid, 'queries'), snapshot => {
-                for (const item of snapshot.docs) {
-                    const { word, record, deleted } = item.data();
-                    if (!word) continue;
-                    if (deleted) deleteCachedRecord(word);
-                    else if (record?.content) {
-                        try { localStorage.setItem(STORAGE_KEYS.MARKDOWN_CACHE_PREFIX + word, JSON.stringify(record)); }
-                        catch { message('云端记录已保存，但本机缓存空间不足', true); }
-                    }
-                }
-                renderHistory();
-                if (document.getElementById('vocabModal').classList.contains('show')) refreshVocabGrid();
-            }, onError)
         ];
     }
 
     function resetLocalAccountData() {
+        cancelActiveRequest();
         for (let i = localStorage.length - 1; i >= 0; i--) {
             const key = localStorage.key(i);
             if (key?.startsWith(STORAGE_KEYS.MARKDOWN_CACHE_PREFIX) ||
@@ -4880,6 +5007,10 @@
         updateNavButtons();
         document.getElementById('result').style.display = 'none';
         document.getElementById('resultContent').replaceChildren();
+        currentResultWord = '';
+        pendingRegeneration = null;
+        document.getElementById('regenerationActions').hidden = true;
+        updateRegenerateButton();
         if (document.getElementById('vocabModal').classList.contains('show')) refreshVocabGrid();
     }
 
@@ -4889,6 +5020,7 @@
         const previousUid = activeUser?.uid;
         const localOwner = localStorage.getItem(ownerKey);
         activeUser = user;
+        finishFirstAuth();
         ready = false;
         document.getElementById('accountLogout').hidden = !user;
         form.hidden = !!user;
@@ -4900,17 +5032,18 @@
             message('未登录；当前数据仅保存在此浏览器');
             return;
         }
-        if (localOwner && localOwner !== user.uid) resetLocalAccountData();
+        if ((localOwner && localOwner !== user.uid) || (previousUid && previousUid !== user.uid)) {
+            resetLocalAccountData();
+            pending = [];
+        }
         message('正在合并本机记录并连接云端…');
         try {
-            const firstMigration = !localStorage.getItem(migrationKey(user.uid));
             await migrateLocal(user.uid);
             if (auth.currentUser?.uid !== user.uid) return;
             watchCloud(user.uid);
             localStorage.setItem(ownerKey, user.uid);
             ready = true;
-            if (firstMigration) pending = [];
-            else await flushPending();
+            await flushPending();
             message(`已登录 ${user.email} · 同步已开启`);
         } catch (error) { message(`同步初始化失败：${error.message}`, true); }
     });

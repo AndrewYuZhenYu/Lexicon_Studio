@@ -7,6 +7,10 @@
     if (!toggle || !overlay || !panel) return;
     const style = document.createElement('style');
     style.textContent = `
+        .top-nav { display: flex !important; justify-content: flex-start; flex-direction: row !important;
+            align-items: center !important; margin-bottom: 18px; }
+        .top-nav .nav-actions { display: none !important; }
+        #accountLogout[hidden] { display: none !important; }
         @media (max-width: 1100px) {
             /* Keep the navigation visible in iPad Safari and avoid its transformed entrance layer. */
             .top-nav { position: sticky; top: 0; z-index: 10; background: var(--bg-color);

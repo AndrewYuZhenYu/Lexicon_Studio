@@ -15,6 +15,15 @@
     const reply = (type, data = {}) => {
         if (window.parent !== window) window.parent.postMessage({ channel: CHANNEL, type, ...data }, '*');
     };
+    function sendUiState() {
+        reply('ui-state', {
+            accountLabel: document.querySelector?.('.account-button-label')?.textContent?.trim() || '登录同步',
+            readingSize: document.getElementById('readingSizeValue')?.textContent?.trim() || '110%',
+            canDecrease: !document.getElementById('readingSizeDown')?.disabled,
+            canIncrease: !document.getElementById('readingSizeUp')?.disabled,
+            theme: document.documentElement?.dataset?.theme === 'dark' ? 'dark' : 'light'
+        });
+    }
     const originalToggleFavorite = window.toggleFavoriteWord || toggleFavoriteWord;
     if (typeof originalToggleFavorite === 'function') {
         window.toggleFavoriteWord = function (word) {
@@ -37,6 +46,16 @@
                 reply('query-accepted', { word });
             } else if (message.type === 'focus-search') {
                 centerWorkspaceSearch();
+            } else if (message.type === 'open-account') {
+                document.getElementById('accountButton')?.click();
+            } else if (message.type === 'open-vocab') {
+                window.openVocabBook();
+            } else if (message.type === 'adjust-reading-size') {
+                window.adjustReadingSize(message.direction === -1 ? -1 : 1);
+                sendUiState();
+            } else if (message.type === 'toggle-theme') {
+                window.toggleTheme();
+                sendUiState();
             } else if (message.type === 'get-favorites') {
                 const words = Array.isArray(message.words) ? message.words.slice(0, 5000) : [];
                 reply('favorites', { entries: words.filter(word => typeof word === 'string')
@@ -51,6 +70,18 @@
         } catch (error) { reply('error', { text: error.message || '右侧操作失败' }); }
     });
 
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => reply('ready'), { once: true });
-    else reply('ready');
+    const ready = () => {
+        reply('ready');
+        sendUiState();
+        if (typeof MutationObserver === 'function') {
+            const observer = new MutationObserver(sendUiState);
+            const accountLabel = document.querySelector?.('.account-button-label');
+            const readingSize = document.getElementById('readingSizeValue');
+            if (accountLabel) observer.observe(accountLabel, { childList: true, characterData: true, subtree: true });
+            if (readingSize) observer.observe(readingSize, { childList: true, characterData: true, subtree: true });
+            if (document.documentElement) observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+        }
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready, { once: true });
+    else ready();
 })();

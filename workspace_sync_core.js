@@ -64,6 +64,7 @@
             lists.set(list.id, { id: list.id, name: list.name,
                 nameUpdatedAt: list.id === VOCAB_LIST_ID ? timestamp(list.nameUpdatedAt) : timestamp(list.nameUpdatedAt || list.updatedAt),
                 createdAt: timestamp(list.createdAt || list.updatedAt), position: list.position ?? listIndex,
+                browseRoundStartedAt: timestamp(list.browseRoundStartedAt),
                 ...(list.id === VOCAB_LIST_ID ? { kind: 'vocabulary' } : {}), deletedAt: 0 });
             list.entries.forEach((entry, index) => {
                 if (!entry?.id) return;
@@ -100,6 +101,7 @@
         const firstCreated = timestamp(a.createdAt) || Infinity;
         const secondCreated = timestamp(b.createdAt) || Infinity;
         return { ...winner, ...(winner.id === VOCAB_LIST_ID ? { kind: 'vocabulary' } : {}),
+            browseRoundStartedAt: Math.max(timestamp(a.browseRoundStartedAt), timestamp(b.browseRoundStartedAt)),
             deletedAt: winner.id === VOCAB_LIST_ID ? 0 : Math.max(timestamp(a.deletedAt), timestamp(b.deletedAt)),
             createdAt: Math.min(firstCreated, secondCreated) === Infinity ? 0 : Math.min(firstCreated, secondCreated),
             position: Math.min(a.position ?? Infinity, b.position ?? Infinity) === Infinity
@@ -119,7 +121,10 @@
                 (!latestDeletion || timestamp(record.savedAt || record.createdAt) > latestDeletion)) : [];
             const winner = active.length ? active.reduce((best, record) => newer(best, record, 'updatedAt'))
                 : newer(prior, incoming, 'updatedAt');
-            const merged = { ...winner, deletedAt: special && active.length ? 0 : latestDeletion };
+            const viewedRecords = special ? active : [prior, incoming];
+            const viewedAt = Math.max(0, ...viewedRecords.map(record => timestamp(record.viewedAt)));
+            const merged = { ...winner, ...(viewedAt ? { viewedAt } : {}),
+                deletedAt: special && active.length ? 0 : latestDeletion };
             if (special && !merged.deletedAt) {
                 const sources = new Map();
                 for (const source of active.flatMap(record => Array.isArray(record.sources) ? record.sources : [])) {
@@ -155,7 +160,8 @@
             }
             const value = { id: list.id, name: list.name || (list.id === VOCAB_LIST_ID ? '生词表' : '未命名词表'), createdAt: list.createdAt || 0,
                 nameUpdatedAt: list.nameUpdatedAt || 0, updatedAt: list.nameUpdatedAt || 0,
-                position: list.position ?? 0, ...(list.id === VOCAB_LIST_ID ? { kind: 'vocabulary' } : {}), entries: [] };
+                position: list.position ?? 0, browseRoundStartedAt: timestamp(list.browseRoundStartedAt),
+                ...(list.id === VOCAB_LIST_ID ? { kind: 'vocabulary' } : {}), entries: [] };
             result.lists.push(value);
             byId.set(list.id, value);
         }
