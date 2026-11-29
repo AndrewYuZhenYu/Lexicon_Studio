@@ -337,7 +337,7 @@
 <body>
     <nav class="modebar" aria-label="视图切换">
         <span class="brand-mark" aria-hidden="true"><img src="assets/huanyu-wentong-mark-transparent.png" alt=""></span>
-        <span class="brand-copy"><h1><span class="brand-name">寰宇文通</span><span class="brand-wordmark" aria-hidden="true"><span class="glyph"></span><span class="glyph"></span><span class="glyph"></span><span class="glyph"></span></span></h1><span>Lexicon Studio <i>·</i> 11</span></span>
+        <span class="brand-copy"><h1><span class="brand-name">寰宇文通</span><span class="brand-wordmark" aria-hidden="true"><span class="glyph"></span><span class="glyph"></span><span class="glyph"></span><span class="glyph"></span></span></h1><span>Lexicon Studio <i>·</i> 12</span></span>
         <div class="workspace-tools" role="group" aria-label="词库与外观工具">
             <button class="workspace-tool" id="workspaceAccount" type="button" aria-label="账号与同步" disabled><span class="workspace-tool-icon" aria-hidden="true">☁</span><span class="tool-label" id="workspaceAccountLabel">登录同步</span></button>
             <button class="workspace-tool" id="workspaceVocab" type="button" aria-label="打开我的词库" disabled><span class="workspace-tool-icon" aria-hidden="true">▤</span><span class="tool-label">我的词库</span></button>
@@ -1225,10 +1225,10 @@
             $('workspaceTheme').disabled = false;
         }
 
-        function centerRightSearch() {
+        function centerRightResult() {
             const frame = frameWindow();
-            if (typeof frame?.centerWorkspaceSearch === 'function') frame.centerWorkspaceSearch();
-            else if (state.frameReady) postToFrame('focus-search');
+            if (typeof frame?.centerWorkspaceResult === 'function') frame.centerWorkspaceResult();
+            else if (state.frameReady) postToFrame('focus-result');
         }
 
         function requestFavorites() {
@@ -1245,7 +1245,7 @@
                 if (!revealingRightPane) return;
                 const delay = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 400;
                 setTimeout(() => {
-                    if (state.view === 'split' && state.active === entry.word) centerRightSearch();
+                    if (state.view === 'split' && state.active === entry.word) centerRightResult();
                 }, delay);
             };
             if (fileMode) {
@@ -1259,7 +1259,6 @@
             if (!frame) { notify('右侧解析页尚未就绪，请稍后再试'); return; }
             frame.document.getElementById('wordInput').value = entry.word;
             frame.manualSearch();
-            centerRightSearch();
             setActive(index, entry.word);
             finishReveal();
         }
@@ -1813,7 +1812,7 @@
         $('sortSelect').value = state.sort;
         $('addForm').inert = true;
         refreshPicker(); render(); installEvents(); observeWordColumns();
-        $('dictionaryFrame').src = 'dictionary_workspace_right.html?v=20261129-export1';
+        $('dictionaryFrame').src = 'dictionary_workspace_right.html?v=12';
         window.dispatchEvent(new Event('wordlist:ready'));
         }
         initialize().catch(error => notify(`词表初始化失败：${error.message}`));

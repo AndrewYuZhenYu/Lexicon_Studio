@@ -12,6 +12,15 @@
         });
     }
     window.centerWorkspaceSearch = centerWorkspaceSearch;
+    function centerWorkspaceResult() {
+        const result = document.getElementById('result');
+        if (result?.style.display !== 'block') return;
+        result.scrollIntoView?.({
+            block: 'start',
+            behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+        });
+    }
+    window.centerWorkspaceResult = centerWorkspaceResult;
     const reply = (type, data = {}) => {
         if (window.parent !== window) window.parent.postMessage({ channel: CHANNEL, type, ...data }, '*');
     };
@@ -42,10 +51,11 @@
                 if (!word || word.length > 200) throw new Error('词条为空或过长');
                 document.getElementById('wordInput').value = word;
                 manualSearch();
-                centerWorkspaceSearch();
                 reply('query-accepted', { word });
             } else if (message.type === 'focus-search') {
                 centerWorkspaceSearch();
+            } else if (message.type === 'focus-result') {
+                centerWorkspaceResult();
             } else if (message.type === 'open-account') {
                 document.getElementById('accountButton')?.click();
             } else if (message.type === 'open-vocab') {

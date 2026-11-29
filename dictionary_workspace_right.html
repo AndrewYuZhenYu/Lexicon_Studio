@@ -1896,7 +1896,7 @@
         </span>
         <div class="brand-copy">
             <h1>词义深读</h1>
-            <span>Word Insight <i>·</i> 11</span>
+            <span>Word Insight <i>·</i> 12</span>
         </div>
     </div>
     <div class="nav-actions">
@@ -3822,7 +3822,9 @@
             const result = await window.lexiconCloud.exportDictionary(count =>
                 report(`正在导出云端词典：已读取 ${count} 个单词…`),
                 () => dictionaryExportCancelRequested);
-            report(result.cancelled ? '已取消导出' : `已导出 ${result.count} 个单词的完整解析`);
+            const excluded = getAllCachedWords().filter(word => !isCloudDictionaryWord(word)).length;
+            report(result.cancelled ? '已取消导出' :
+                `已导出云端 ${result.count} 个不同英文单词的完整解析${excluded ? `；本机另有 ${excluded} 条非纯英文记录，不纳入云端词典` : ''}`);
         } catch (error) {
             report(`导出失败：${error.message}`, true);
         } finally {
@@ -5198,7 +5200,7 @@
         }
     });
 </script>
-<script src="workspace_bridge.js"></script>
-<script src="workspace_right_enhancements.js"></script>
+<script src="workspace_bridge.js?v=12"></script>
+<script src="workspace_right_enhancements.js?v=12"></script>
 </body>
 </html>
