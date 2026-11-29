@@ -326,6 +326,21 @@
             .entries, .workspace[data-view="list"] .entries { margin: 0 10px 10px; padding: 10px; }
             .vocab-batch-bar { margin: 0 10px 8px; }
         }
+        /* Keep the search field usable when the divider leaves a narrow word pane. */
+        .library.narrow .list-picker { flex-wrap: wrap; justify-content: space-between; }
+        .library.narrow .list-picker .search-input { flex: 1 0 100%; width: 100%; }
+        @media (min-width: 601px) and (max-width: 1100px) and (orientation: portrait) {
+            .workspace { display: flex; flex-direction: column; }
+            .library { flex: 0 0 50%; height: auto; min-height: 0; transition: flex-basis .38s cubic-bezier(.2,.7,.2,1), opacity .28s ease; }
+            .divider { display: none; }
+            .dictionary { flex: 1 1 50%; height: auto; min-height: 0; transition: flex-basis .38s cubic-bezier(.2,.7,.2,1), opacity .28s ease; }
+            .workspace[data-view="list"] .library, .workspace[data-view="dictionary"] .dictionary { flex-basis: 100%; opacity: 1; }
+            .workspace[data-view="list"] .dictionary, .workspace[data-view="dictionary"] .library { flex: 0 0 0; opacity: 0; pointer-events: none; }
+        }
+        @media (min-width: 601px) and (max-width: 1366px) {
+            .row-vocab-action:not(.record), .more-button { width: 40px; height: 40px; }
+            .word-button { min-height: 54px; }
+        }
         @media (max-width: 360px) {
             .brand-wordmark { font-size: 32px; }
         }
@@ -738,11 +753,14 @@
             const workspaceWidth = workspace.getBoundingClientRect().width;
             const paneWidth = library.getBoundingClientRect().width;
             if (!workspaceWidth || !paneWidth) return;
-            // Five equal-width bands follow the divider; keep each card about 135px wide or wider.
+            library.classList.toggle('narrow', paneWidth < 560);
+            // Follow the divider while leaving enough space for the word and touch actions.
+            const portraitTablet = window.matchMedia('(min-width: 601px) and (max-width: 1100px) and (orientation: portrait)').matches;
+            const minCardWidth = portraitTablet ? 260 : window.matchMedia('(max-width: 1366px)').matches ? 230 : 145;
             const columns = window.matchMedia('(max-width: 600px)').matches ? 1 : Math.max(1, Math.min(
                 5,
                 Math.round(5 * paneWidth / workspaceWidth),
-                Math.floor((paneWidth - 60) / 145)
+                Math.floor((paneWidth - 60) / minCardWidth)
             ));
             if (Number(entries.style.getPropertyValue('--word-columns')) === columns) return;
 
