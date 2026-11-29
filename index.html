@@ -3,6 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="preload" href="assets/huanyu-wentong-mark-160.webp" as="image" type="image/webp">
+    <link rel="preload" href="assets/huanyu-wentong-wordmark-600.webp" as="image" type="image/webp">
     <title>寰宇文通 · Lexicon Studio</title>
     <script>try { document.documentElement.dataset.theme = localStorage.getItem('color_theme_v5') === 'dark' ? 'dark' : 'light'; } catch { document.documentElement.dataset.theme = 'light'; }</script>
     <style>
@@ -199,7 +201,7 @@
         .brand-copy h1, .library-heading h1 { margin: 0; color: var(--ink); font-size: 17px; font-weight: 700; line-height: 1.2; letter-spacing: -.035em; }
         .brand-copy h1 { line-height: 0; }
         .brand-wordmark { display: flex; gap: .14em; height: 1em; font-size: 46px; line-height: 1; }
-        .brand-wordmark .glyph { display: block; height: 1em; flex: none; background-image: url('assets/huanyu-wentong-wordmark-classic.png'); background-size: 3.2466em 1.0822em; background-position: var(--glyph-x) -.0553em; background-repeat: no-repeat; }
+        .brand-wordmark .glyph { display: block; height: 1em; flex: none; background-image: url('assets/huanyu-wentong-wordmark-600.webp'); background-size: 3.2466em 1.0822em; background-position: var(--glyph-x) -.0553em; background-repeat: no-repeat; }
         .brand-wordmark .glyph:nth-child(1) { width: .592em; --glyph-x: -.3886em; }
         .brand-wordmark .glyph:nth-child(2) { width: .544em; --glyph-x: -1.0568em; }
         .brand-wordmark .glyph:nth-child(3) { width: .589em; --glyph-x: -1.6726em; }
@@ -344,18 +346,35 @@
             .header-line { flex-direction: column; align-items: stretch; gap: 8px; }
             .library-heading { width: 100%; }
             .header-collapse { align-self: flex-end; }
-            .list-picker { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-            .list-picker .search-toggle { display: grid; width: 100%; }
-            .list-picker .search-input { display: none; order: 2; grid-column: 1 / -1; width: 100%; }
+            .list-picker { display: flex; flex-wrap: wrap; gap: 6px; }
+            .list-picker .search-toggle { display: grid; }
+            .list-picker .search-toggle, .list-picker .icon-button, .list-picker .browse-collapse-button { flex: 1 1 70px; min-width: min(100%, 70px); width: auto; }
+            .list-picker .list-quick-button { flex: 1 1 80px; min-width: min(100%, 80px); width: auto; }
+            .list-picker .search-input { display: none; order: 2; flex: 1 0 100%; width: 100%; }
             .list-picker.search-open .search-input { display: block; }
-            .list-picker .list-quick-button, .list-picker .icon-button, .list-picker .browse-collapse-button { width: 100%; min-width: 0; }
             .list-picker .list-quick-button { overflow: hidden; text-overflow: ellipsis; }
-            .list-picker .browse-collapse-button { grid-column: span 2; }
             .browse-progress-head { display: block; }
-            .browse-shortcuts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; gap: 4px; margin-top: 7px; }
-            .browse-shortcuts button { min-width: 0; padding: 6px 2px; line-height: 1.25; overflow-wrap: anywhere; }
+            .browse-shortcuts { display: flex; flex-wrap: wrap; width: 100%; gap: 4px; margin-top: 7px; }
+            .browse-shortcuts button { flex: 1 1 72px; min-width: min(100%, 72px); padding: 6px 4px; line-height: 1.25; overflow-wrap: anywhere; }
             .controls:not(.browse-collapsed) .browse-progress { grid-template-rows: auto; }
             .controls:not(.browse-collapsed) .browse-progress-inner { overflow: visible; }
+        }
+        @container (max-width: 240px) {
+            .library-top, .controls, .entries, .workspace[data-view="list"] .entries { margin-inline: 8px; border-radius: 15px; }
+            .library-top, .library.compact .library-top, .controls, .controls.compact { padding-inline: 10px; }
+            .entries, .workspace[data-view="list"] .entries { padding-inline: 8px; }
+            .controls-details { margin-inline: 8px; }
+            .controls-details-card { padding: 10px; }
+            .library-heading h1 { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+            .header-collapse { width: 100%; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+            .import-row button, .management-row button, .list-popover-actions button, .filter { flex: 1 1 90px; min-width: min(100%, 90px); white-space: normal; }
+            .list-popover-actions, .sort-row { flex-wrap: wrap; }
+            .sort-row select, .sort-row .shuffle-button { flex: 1 1 100%; }
+            .entry { flex-wrap: wrap; justify-content: flex-end; padding: 5px; }
+            .word-button { flex: 1 1 100%; min-height: 0; padding: 5px 3px; }
+            .word-line { min-width: 0; }
+            .word { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+            .row-vocab-action:not(.record) { margin-left: auto; }
         }
         @media (min-width: 601px) and (max-width: 1100px) and (orientation: portrait) {
             .workspace { display: flex; flex-direction: column; }
@@ -379,7 +398,7 @@
 </head>
 <body>
     <nav class="modebar" aria-label="视图切换">
-        <span class="brand-mark" aria-hidden="true"><img src="assets/huanyu-wentong-mark-transparent.png" alt=""></span>
+        <span class="brand-mark" aria-hidden="true"><img src="assets/huanyu-wentong-mark-160.webp" width="160" height="160" fetchpriority="high" decoding="async" alt=""></span>
         <span class="brand-copy"><h1><span class="brand-name">寰宇文通</span><span class="brand-wordmark" aria-hidden="true"><span class="glyph"></span><span class="glyph"></span><span class="glyph"></span><span class="glyph"></span></span></h1><span>Lexicon Studio <i>·</i> 12</span></span>
         <div class="workspace-tools" role="group" aria-label="词库与外观工具">
             <button class="workspace-tool" id="workspaceAccount" type="button" aria-label="账号与同步" disabled><span class="workspace-tool-icon" aria-hidden="true">☁</span><span class="tool-label" id="workspaceAccountLabel">登录同步</span></button>
@@ -815,7 +834,10 @@
             }
         }
         function observeWordColumns() {
-            const update = () => { updateWordColumns(); queueBrowseDwell(); };
+            const update = () => {
+                updateWordColumns();
+                if (!$('workspace').classList.contains('resizing')) queueBrowseDwell();
+            };
             if (typeof ResizeObserver === 'function') new ResizeObserver(update).observe($('library'));
             else window.addEventListener('resize', update);
             updateWordColumns();
