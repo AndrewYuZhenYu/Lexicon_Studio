@@ -393,8 +393,31 @@
         @media (max-width: 360px) {
             .brand-wordmark { font-size: 32px; }
         }
+        .mobile-word-nav { display: none; }
+        @media (max-width: 600px) {
+            .modebar [data-view="split"] { display: none; }
+            .workspace { min-height: 0; }
+            .library, .dictionary { transition: none; }
+            .workspace[data-view="list"] .library,
+            .workspace[data-view="dictionary"] .dictionary { flex: 1 1 100%; height: 100%; min-height: 0; }
+            .workspace[data-view="list"] .dictionary,
+            .workspace[data-view="dictionary"] .library { flex: 0 0 0; height: 0; min-height: 0; overflow: hidden; }
+            .mobile-word-nav { flex: none; align-items: center; gap: 8px; padding: 8px 12px max(8px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--surface); z-index: 4; }
+            .mobile-word-nav.visible { display: flex; }
+            .mobile-word-nav button { min-height: 44px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 11px; background: var(--canvas); color: var(--ink); font-size: 13px; font-weight: 700; white-space: nowrap; }
+            .mobile-word-nav button:disabled { opacity: .4; }
+            .mobile-word-nav .mobile-list-return { border-color: #b8cbf5; background: var(--blue-soft); color: var(--blue); }
+            .mobile-word-nav .mobile-current-word { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font-size: 13px; font-weight: 700; }
+        }
         @media (prefers-reduced-motion: reduce) {
             .entry:hover { transform: none; }
+        }
+        :root.theme-changing, :root.theme-changing *,
+        :root.theme-changing *::before, :root.theme-changing *::after {
+            transition-property: color, background-color, border-color, box-shadow, fill, stroke, filter !important;
+            transition-duration: 280ms !important;
+            transition-timing-function: ease !important;
+            transition-delay: 0ms !important;
         }
     </style>
 </head>
@@ -516,6 +539,12 @@
             <iframe id="dictionaryFrame" title="词义深读 · Word Insight"></iframe>
         </section>
     </main>
+    <nav class="mobile-word-nav" id="mobileWordNav" aria-label="词表查词导航">
+        <button type="button" id="mobilePrevious" aria-label="查询上一个单词">‹ 上一个</button>
+        <button type="button" id="mobileReturn" class="mobile-list-return">词表</button>
+        <span class="mobile-current-word" id="mobileCurrentWord" aria-live="polite"></span>
+        <button type="button" id="mobileNext" aria-label="查询下一个单词">下一个 ›</button>
+    </nav>
     <div class="action-menu" id="actionMenu" role="menu" aria-label="词条操作">
         <button type="button" id="menuFavorite" role="menuitem"></button>
         <button type="button" id="menuMark" role="menuitem"></button>
@@ -558,7 +587,7 @@
         const CHANNEL = 'dictionary-workspace-v1';
         const fileMode = location.protocol === 'file:';
         const $ = id => document.getElementById(id);
-        const state = { lists: [], deleted: { lists: [], entries: [] }, selected: '', filter: 'all', sort: 'original', view: 'split', splitPercent: 40, headerCollapsed: false, controlsCollapsed: false, browseCollapsed: false, hideNotes: false, active: '', menuIndex: -1,
+        const state = { lists: [], deleted: { lists: [], entries: [] }, selected: '', filter: 'all', sort: 'original', view: 'split', splitPercent: 40, headerCollapsed: false, controlsCollapsed: false, browseCollapsed: false, hideNotes: false, active: '', activeIndex: -1, menuIndex: -1,
             frameReady: false, pendingQuery: '', fileFavorites: Object.create(null), batchSelecting: false, selectedVocabularyIds: new Set() };
         let toastTimer, pressTimer, pressStart, suppressClick = false;
         let archiveDb = null;
@@ -844,6 +873,9 @@
             updateWordColumns();
         }
         function setView(view) {
+            const mobile = window.matchMedia('(max-width: 600px)').matches;
+            if (view === 'split' && mobile) view = 'list';
+            if (mobile && state.view === 'list' && view === 'dictionary') state.mobileListScrollTop = $('library').scrollTop;
             state.view = view;
             const workspace = $('workspace');
             workspace.style.setProperty('--left-width', `calc(${state.splitPercent}% - ${8 * state.splitPercent / 100}px)`);
@@ -857,7 +889,19 @@
             document.querySelectorAll('.modebar [data-view]').forEach(button =>
                 button.setAttribute('aria-pressed', String(button.dataset.view === view)));
             localStorage.setItem(VIEW_KEY, view);
+            updateMobileWordNav();
+            if (mobile && view === 'list' && Number.isFinite(state.mobileListScrollTop)) {
+                requestAnimationFrame(() => { if (state.view === 'list') $('library').scrollTop = state.mobileListScrollTop; });
+            }
             queueBrowseDwell();
+        }
+        function updateMobileWordNav() {
+            const mobile = window.matchMedia('(max-width: 600px)').matches;
+            const position = visibleRows.findIndex(row => row.index === state.activeIndex);
+            $('mobileWordNav').classList.toggle('visible', mobile && state.view === 'dictionary' && !!state.active);
+            $('mobileCurrentWord').textContent = state.active;
+            $('mobilePrevious').disabled = position <= 0;
+            $('mobileNext').disabled = position < 0 || position >= visibleRows.length - 1;
         }
         function setHeaderCollapsed(collapsed) {
             state.headerCollapsed = collapsed;
@@ -1003,7 +1047,7 @@
         }
         function selectList(id) {
             if (!state.lists.some(list => list.id === id)) return;
-            state.selected = id; state.active = '';
+            state.selected = id; state.active = ''; state.activeIndex = -1;
             state.batchSelecting = false; state.selectedVocabularyIds.clear();
             save(false); refreshPicker(); render(true); requestFavorites(); setListPopover(false);
         }
@@ -1210,6 +1254,7 @@
                 $('listCount').textContent = '0 个词条';
                 updateBrowseProgress();
                 updateBatchBar();
+                updateMobileWordNav();
                 return;
             }
             $('listCount').textContent = `${list.entries.length} 个词条`;
@@ -1247,6 +1292,7 @@
             updateBrowseProgress();
             queueBrowseDwell();
             updateBatchBar();
+            updateMobileWordNav();
         }
         function showFirstVisibleEntry() {
             const library = $('library');
@@ -1279,6 +1325,15 @@
             } catch { return null; }
         }
 
+        let themeTransitionTimeout;
+        function startThemeTransition() {
+            if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+            const root = document.documentElement;
+            root.classList.add('theme-changing');
+            clearTimeout(themeTransitionTimeout);
+            themeTransitionTimeout = setTimeout(() => root.classList.remove('theme-changing'), 320);
+        }
+
         function postToFrame(type, data = {}) {
             $('dictionaryFrame').contentWindow?.postMessage({ channel: CHANNEL, type, ...data }, '*');
         }
@@ -1309,10 +1364,11 @@
         function query(index) {
             const entry = currentList()?.entries[index];
             if (!entry) return;
+            const mobile = window.matchMedia('(max-width: 600px)').matches;
             const revealingRightPane = state.view === 'list';
-            if (revealingRightPane) setView('split');
+            if (revealingRightPane) setView(mobile ? 'dictionary' : 'split');
             const finishReveal = () => {
-                if (!revealingRightPane) return;
+                if (!revealingRightPane || mobile) return;
                 const delay = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 400;
                 setTimeout(() => {
                     if (state.view === 'split' && state.active === entry.word) centerRightResult();
@@ -1335,8 +1391,10 @@
 
         function setActive(index, word) {
             state.active = word;
+            state.activeIndex = index;
             $('entries').querySelectorAll('.entry.active').forEach(row => row.classList.remove('active'));
             $('entries').querySelector(`.entry[data-index="${index}"]`)?.classList.add('active');
+            updateMobileWordNav();
         }
 
         function closeMenu() {
@@ -1500,6 +1558,18 @@
         }
 
         function installEvents() {
+            $('mobileReturn').addEventListener('click', () => setView('list'));
+            for (const [id, step] of [['mobilePrevious', -1], ['mobileNext', 1]]) {
+                $(id).addEventListener('click', () => {
+                    const position = visibleRows.findIndex(row => row.index === state.activeIndex);
+                    const target = visibleRows[position + step];
+                    if (target) query(target.index);
+                });
+            }
+            window.matchMedia('(max-width: 600px)').addEventListener('change', () => {
+                if (state.view === 'split' && window.matchMedia('(max-width: 600px)').matches) setView('list');
+                else updateMobileWordNav();
+            });
             $('library').addEventListener('scroll', queueBrowseDwell, { passive: true });
             document.addEventListener('visibilitychange', () => {
                 if (document.visibilityState === 'hidden') {
@@ -1519,7 +1589,16 @@
             $('workspaceVocab').addEventListener('click', () => openFramePanel('open-vocab'));
             $('workspaceReadingDown').addEventListener('click', () => postToFrame('adjust-reading-size', { direction: -1 }));
             $('workspaceReadingUp').addEventListener('click', () => postToFrame('adjust-reading-size', { direction: 1 }));
-            $('workspaceTheme').addEventListener('click', () => postToFrame('toggle-theme'));
+            $('workspaceTheme').addEventListener('click', () => {
+                const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+                startThemeTransition();
+                document.documentElement.dataset.theme = next;
+                $('workspaceThemeIcon').textContent = next === 'dark' ? '☀' : '☾';
+                const frame = frameWindow();
+                if (frame && typeof frame.toggleTheme === 'function') {
+                    if (frame.document.documentElement.dataset.theme !== next) frame.toggleTheme();
+                } else postToFrame('toggle-theme');
+            });
             $('headerToggle').addEventListener('click', () => setHeaderCollapsed(!state.headerCollapsed));
             $('controlsToggle').addEventListener('click', () => setControlsCollapsed(!state.controlsCollapsed));
             $('browseToggle').addEventListener('click', () => setBrowseCollapsed(!state.browseCollapsed));
@@ -1730,6 +1809,27 @@
                     }
                     return;
                 }
+                if (message.type === 'independent-query') {
+                    state.active = ''; state.activeIndex = -1;
+                    $('entries').querySelectorAll('.entry.active').forEach(row => row.classList.remove('active'));
+                    updateMobileWordNav();
+                    return;
+                }
+                if (message.type === 'get-vocabulary-state' || message.type === 'toggle-vocabulary') {
+                    const word = String(message.word || '').trim();
+                    if (!word || word.length > 200) return;
+                    const key = favoriteKey(word);
+                    if (message.type === 'toggle-vocabulary') {
+                        if (vocabularyKeys.has(key)) removeFromVocabulary(word);
+                        else {
+                            const list = currentList();
+                            const entry = list?.entries.find(item => favoriteKey(item.word) === key);
+                            addToVocabulary(entry || { word }, entry ? list : null, '查词页');
+                        }
+                    }
+                    postToFrame('vocabulary-state', { word, added: vocabularyKeys.has(key) });
+                    return;
+                }
                 if (!fileMode) return;
                 if (message.type === 'favorites' && Array.isArray(message.entries)) {
                     for (const [word, saved] of message.entries) {
@@ -1889,7 +1989,7 @@
         $('sortSelect').value = state.sort;
         $('addForm').inert = true;
         refreshPicker(); render(); installEvents(); observeWordColumns();
-        $('dictionaryFrame').src = 'dictionary_workspace_right.html?v=12';
+        $('dictionaryFrame').src = 'dictionary_workspace_right.html?v=13';
         window.dispatchEvent(new Event('wordlist:ready'));
         }
         initialize().catch(error => notify(`词表初始化失败：${error.message}`));

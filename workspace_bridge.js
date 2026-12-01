@@ -2,6 +2,50 @@
 (() => {
     'use strict';
     const CHANNEL = 'dictionary-workspace-v1';
+    const favoriteShortcut = document.getElementById('quickFavorite');
+    let quickVocabularyWord = '';
+    let quickVocabularyButton = null;
+    function currentWorkspaceWord() {
+        return String((typeof activeQueryWord !== 'undefined' && activeQueryWord) ||
+            (typeof currentResultWord !== 'undefined' && currentResultWord) ||
+            document.getElementById('wordInput')?.value || '').trim();
+    }
+    function updateQuickVocabulary() {
+        if (!quickVocabularyButton) return;
+        const word = currentWorkspaceWord();
+        if (word === quickVocabularyWord) return;
+        quickVocabularyWord = word;
+        quickVocabularyButton.setAttribute('aria-pressed', 'false');
+        quickVocabularyButton.setAttribute('aria-label', word ? `将 ${word} 加入生词表` : '加入生词表');
+        quickVocabularyButton.dataset.tooltip = '加入生词表';
+        if (word) reply('get-vocabulary-state', { word });
+    }
+    if (favoriteShortcut?.before && document.createElement) {
+        const style = document.createElement('style');
+        style.textContent = `.quick-vocabulary { bottom: max(200px, calc(env(safe-area-inset-bottom) + 192px));
+            border-color: rgba(110, 93, 192, .2); background: rgba(232, 226, 252, .8); color: #6956b4; }
+            .quick-vocabulary[aria-pressed="true"] { background: rgba(212, 246, 233, .86); border-color: rgba(51, 143, 103, .3); color: #268766; }
+            [data-theme="dark"] .quick-vocabulary { background: rgba(70, 57, 111, .82); color: #d2c2ff; }
+            [data-theme="dark"] .quick-vocabulary[aria-pressed="true"] { background: rgba(31, 84, 69, .82); color: #a4ead0; }`;
+        document.head.appendChild(style);
+        quickVocabularyButton = document.createElement('button');
+        quickVocabularyButton.type = 'button';
+        quickVocabularyButton.id = 'quickVocabulary';
+        quickVocabularyButton.className = 'quick-search-jump quick-vocabulary';
+        quickVocabularyButton.setAttribute('aria-label', '加入生词表');
+        quickVocabularyButton.setAttribute('aria-pressed', 'false');
+        quickVocabularyButton.setAttribute('aria-hidden', 'true');
+        quickVocabularyButton.tabIndex = -1;
+        quickVocabularyButton.dataset.tooltip = '加入生词表';
+        quickVocabularyButton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>';
+        favoriteShortcut.before(quickVocabularyButton);
+        quickVocabularyButton.addEventListener('click', () => {
+            if (typeof consumeQuickActionLongPress === 'function' && consumeQuickActionLongPress(quickVocabularyButton)) return;
+            const word = currentWorkspaceWord();
+            if (word) reply('toggle-vocabulary', { word });
+            else if (typeof showStatus === 'function') showStatus('请先查询一个词条', 'error');
+        });
+    }
     function centerWorkspaceSearch() {
         const panel = document.querySelector?.('.search-surface');
         const input = document.getElementById('wordInput');
@@ -24,6 +68,13 @@
     const reply = (type, data = {}) => {
         if (window.parent !== window) window.parent.postMessage({ channel: CHANNEL, type, ...data }, '*');
     };
+    // A lookup started inside the dictionary is independent of the selected word-list row.
+    document.addEventListener?.('click', event => {
+        if (event.target.closest?.('#searchBtn, #pasteSearchBtn, .history-item, .clickable-word')) reply('independent-query');
+    }, true);
+    document.addEventListener?.('keydown', event => {
+        if (event.key === 'Enter' && event.target.id === 'wordInput') reply('independent-query');
+    }, true);
     function sendUiState() {
         reply('ui-state', {
             accountLabel: document.querySelector?.('.account-button-label')?.textContent?.trim() || '登录同步',
@@ -46,7 +97,14 @@
         if (event.source !== window.parent || event.data?.channel !== CHANNEL) return;
         const message = event.data;
         try {
-            if (message.type === 'query') {
+            if (message.type === 'vocabulary-state') {
+                if (quickVocabularyButton && message.word === quickVocabularyWord) {
+                    const added = !!message.added;
+                    quickVocabularyButton.setAttribute('aria-pressed', String(added));
+                    quickVocabularyButton.setAttribute('aria-label', `将 ${quickVocabularyWord} ${added ? '移出生词表' : '加入生词表'}`);
+                    quickVocabularyButton.dataset.tooltip = added ? '移出生词表' : '加入生词表';
+                }
+            } else if (message.type === 'query') {
                 const word = String(message.word || '').trim();
                 if (!word || word.length > 200) throw new Error('词条为空或过长');
                 document.getElementById('wordInput').value = word;
@@ -83,6 +141,8 @@
     const ready = () => {
         reply('ready');
         sendUiState();
+        updateQuickVocabulary();
+        document.getElementById('wordInput')?.addEventListener?.('input', updateQuickVocabulary);
         if (typeof MutationObserver === 'function') {
             const observer = new MutationObserver(sendUiState);
             const accountLabel = document.querySelector?.('.account-button-label');
@@ -90,6 +150,9 @@
             if (accountLabel) observer.observe(accountLabel, { childList: true, characterData: true, subtree: true });
             if (readingSize) observer.observe(readingSize, { childList: true, characterData: true, subtree: true });
             if (document.documentElement) observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+            if (favoriteShortcut) new MutationObserver(updateQuickVocabulary).observe(favoriteShortcut, {
+                attributes: true, attributeFilter: ['aria-label']
+            });
         }
     };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready, { once: true });
