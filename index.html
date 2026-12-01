@@ -396,6 +396,13 @@
         @media (prefers-reduced-motion: reduce) {
             .entry:hover { transform: none; }
         }
+        :root.theme-changing, :root.theme-changing *,
+        :root.theme-changing *::before, :root.theme-changing *::after {
+            transition-property: color, background-color, border-color, box-shadow, fill, stroke, filter !important;
+            transition-duration: 280ms !important;
+            transition-timing-function: ease !important;
+            transition-delay: 0ms !important;
+        }
     </style>
 </head>
 <body>
@@ -1279,6 +1286,15 @@
             } catch { return null; }
         }
 
+        let themeTransitionTimeout;
+        function startThemeTransition() {
+            if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+            const root = document.documentElement;
+            root.classList.add('theme-changing');
+            clearTimeout(themeTransitionTimeout);
+            themeTransitionTimeout = setTimeout(() => root.classList.remove('theme-changing'), 320);
+        }
+
         function postToFrame(type, data = {}) {
             $('dictionaryFrame').contentWindow?.postMessage({ channel: CHANNEL, type, ...data }, '*');
         }
@@ -1519,7 +1535,16 @@
             $('workspaceVocab').addEventListener('click', () => openFramePanel('open-vocab'));
             $('workspaceReadingDown').addEventListener('click', () => postToFrame('adjust-reading-size', { direction: -1 }));
             $('workspaceReadingUp').addEventListener('click', () => postToFrame('adjust-reading-size', { direction: 1 }));
-            $('workspaceTheme').addEventListener('click', () => postToFrame('toggle-theme'));
+            $('workspaceTheme').addEventListener('click', () => {
+                const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+                startThemeTransition();
+                document.documentElement.dataset.theme = next;
+                $('workspaceThemeIcon').textContent = next === 'dark' ? '☀' : '☾';
+                const frame = frameWindow();
+                if (frame && typeof frame.toggleTheme === 'function') {
+                    if (frame.document.documentElement.dataset.theme !== next) frame.toggleTheme();
+                } else postToFrame('toggle-theme');
+            });
             $('headerToggle').addEventListener('click', () => setHeaderCollapsed(!state.headerCollapsed));
             $('controlsToggle').addEventListener('click', () => setControlsCollapsed(!state.controlsCollapsed));
             $('browseToggle').addEventListener('click', () => setBrowseCollapsed(!state.browseCollapsed));

@@ -1868,6 +1868,13 @@
             .top-nav, .container, #result, .history-item, .vocab-card,
             .modal-overlay, .toc-overlay { opacity: 1; }
         }
+        :root.theme-changing, :root.theme-changing *,
+        :root.theme-changing *::before, :root.theme-changing *::after {
+            transition-property: color, background-color, border-color, box-shadow, fill, stroke, filter !important;
+            transition-duration: 280ms !important;
+            transition-timing-function: ease !important;
+            transition-delay: 0ms !important;
+        }
     </style>
 </head>
 <body>
@@ -2246,9 +2253,19 @@
         document.getElementById('themeIcon').textContent = theme === 'dark' ? '☀' : '☾';
     }
 
+    let themeTransitionTimeout;
+    function startThemeTransition() {
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        const root = document.documentElement;
+        root.classList.add('theme-changing');
+        clearTimeout(themeTransitionTimeout);
+        themeTransitionTimeout = setTimeout(() => root.classList.remove('theme-changing'), 320);
+    }
+
     function toggleTheme() {
         const currentTheme = document.documentElement.getAttribute('data-theme');
         const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+        startThemeTransition();
         applyTheme(newTheme);
         localStorage.setItem(STORAGE_KEYS.THEME, newTheme);
         const button = document.getElementById('themeIcon').closest('button');
