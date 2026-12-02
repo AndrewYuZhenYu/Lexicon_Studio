@@ -214,6 +214,9 @@
         .modebar button { border-radius: 11px; padding: 9px 13px; background: var(--surface); box-shadow: 0 1px 3px #1f31550a; }
         .modebar button[aria-pressed="true"] { box-shadow: none; }
         .workspace-tools { display: flex; align-items: center; gap: 6px; flex: none; }
+        .modebar .workspace-home { display: inline-flex; align-items: center; justify-content: center; min-height: 39px; padding: 7px 12px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface); box-shadow: 0 1px 3px #1f31550a; color: var(--ink); font-size: 13px; font-weight: 650; text-decoration: none; white-space: nowrap; transition: background-color .22s ease, color .22s ease, transform .22s ease; }
+        .modebar .workspace-home:hover { background: var(--blue-soft); color: var(--blue); transform: translateY(-1px); }
+        .modebar .workspace-home:focus-visible { outline: 3px solid #8eb5ff; outline-offset: 2px; }
         .modebar .workspace-tool { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 39px; padding: 7px 10px; color: var(--ink); white-space: nowrap; }
         .modebar .workspace-tool:disabled { opacity: .5; cursor: default; }
         .workspace-tool-icon { font-size: 18px; line-height: 1; }
@@ -320,7 +323,9 @@
             .brand-wordmark { font-size: 38px; }
             .brand-copy > span { display: none; }
             .modebar button { padding: 7px 8px; }
-            .workspace-tools { justify-content: space-between; }
+            .workspace-tools { flex-wrap: wrap; justify-content: flex-start; }
+            .modebar .workspace-home { min-height: 40px; padding: 7px 9px; font-size: 12px; }
+            .cloud-status { margin-left: auto; }
             .workspace-tools .tool-label { display: none; }
             .modebar .workspace-tool { min-width: 40px; }
             .library { flex: 0 0 48%; height: auto; transition: flex-basis .38s cubic-bezier(.2,.7,.2,1), opacity .28s ease; }
@@ -426,6 +431,7 @@
         <span class="brand-mark" aria-hidden="true"><img src="assets/huanyu-wentong-mark-160.webp" width="160" height="160" fetchpriority="high" decoding="async" alt=""></span>
         <span class="brand-copy"><h1><span class="brand-name">寰宇文通</span><span class="brand-wordmark" aria-hidden="true"><span class="glyph"></span><span class="glyph"></span><span class="glyph"></span><span class="glyph"></span></span></h1><span>Lexicon Studio <i>·</i> 12</span></span>
         <div class="workspace-tools" role="group" aria-label="词库与外观工具">
+            <a class="workspace-home" href="https://andrewyuzhenyu.github.io/">个人主页</a>
             <button class="workspace-tool" id="workspaceAccount" type="button" aria-label="账号与同步" disabled><span class="workspace-tool-icon" aria-hidden="true">☁</span><span class="tool-label" id="workspaceAccountLabel">登录同步</span></button>
             <button class="workspace-tool" id="workspaceVocab" type="button" aria-label="打开我的词库" disabled><span class="workspace-tool-icon" aria-hidden="true">▤</span><span class="tool-label">我的词库</span></button>
             <div class="workspace-reading-size" role="group" aria-label="解析字号">
@@ -1989,7 +1995,7 @@
         $('sortSelect').value = state.sort;
         $('addForm').inert = true;
         refreshPicker(); render(); installEvents(); observeWordColumns();
-        $('dictionaryFrame').src = 'dictionary_workspace_right.html?v=13';
+        $('dictionaryFrame').src = 'dictionary_workspace_right.html?v=14';
         window.dispatchEvent(new Event('wordlist:ready'));
         }
         initialize().catch(error => notify(`词表初始化失败：${error.message}`));

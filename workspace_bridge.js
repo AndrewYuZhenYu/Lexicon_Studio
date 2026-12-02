@@ -23,10 +23,13 @@
     if (favoriteShortcut?.before && document.createElement) {
         const style = document.createElement('style');
         style.textContent = `.quick-vocabulary { bottom: max(200px, calc(env(safe-area-inset-bottom) + 192px));
-            border-color: rgba(110, 93, 192, .2); background: rgba(232, 226, 252, .8); color: #6956b4; }
-            .quick-vocabulary[aria-pressed="true"] { background: rgba(212, 246, 233, .86); border-color: rgba(51, 143, 103, .3); color: #268766; }
-            [data-theme="dark"] .quick-vocabulary { background: rgba(70, 57, 111, .82); color: #d2c2ff; }
-            [data-theme="dark"] .quick-vocabulary[aria-pressed="true"] { background: rgba(31, 84, 69, .82); color: #a4ead0; }`;
+            border-color: rgba(51, 143, 103, .3); background: rgba(212, 246, 233, .86); color: #268766; }
+            .quick-vocabulary[aria-pressed="true"] { background: rgba(203, 243, 223, .92); }
+            .quick-vocabulary .added-mark { display: none; }
+            .quick-vocabulary[aria-pressed="true"] .add-mark { display: none; }
+            .quick-vocabulary[aria-pressed="true"] .added-mark { display: initial; }
+            [data-theme="dark"] .quick-vocabulary { background: rgba(31, 84, 69, .82); color: #a4ead0; }
+            [data-theme="dark"] .quick-vocabulary[aria-pressed="true"] { background: rgba(38, 104, 81, .9); }`;
         document.head.appendChild(style);
         quickVocabularyButton = document.createElement('button');
         quickVocabularyButton.type = 'button';
@@ -37,7 +40,7 @@
         quickVocabularyButton.setAttribute('aria-hidden', 'true');
         quickVocabularyButton.tabIndex = -1;
         quickVocabularyButton.dataset.tooltip = '加入生词表';
-        quickVocabularyButton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>';
+        quickVocabularyButton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="add-mark" d="M12 5v14M5 12h14"/><path class="added-mark" d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
         favoriteShortcut.before(quickVocabularyButton);
         quickVocabularyButton.addEventListener('click', () => {
             if (typeof consumeQuickActionLongPress === 'function' && consumeQuickActionLongPress(quickVocabularyButton)) return;
