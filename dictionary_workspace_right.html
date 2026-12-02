@@ -3205,7 +3205,7 @@
         localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(searchHistory));
     }
 
-    function addHistory(word, record) {
+    function addHistory(word, record, { saveCloud = true } = {}) {
         word = word.toLowerCase().trim();
         if (!word) return false;
 
@@ -3220,7 +3220,7 @@
                 cacheSaved = false;
             }
             if (cacheSaved) evictOldCache();
-            window.lexiconCloud?.saveQuery(word, record);
+            if (saveCloud) window.lexiconCloud?.saveQuery(word, record);
         }
 
         addHistorySilent(word);
@@ -3883,7 +3883,6 @@
         document.getElementById('regenerationActions').hidden = true;
         activeQueryWord = '';
         updateFavoriteButton();
-        const apiKey = getApiKey();
         const rawWord = document.getElementById('wordInput').value;
         const searchBtn = document.getElementById('searchBtn');
         const resultDiv = document.getElementById('result');
@@ -3917,33 +3916,29 @@
             return;
         }
 
-        if (!options.force && !options.skipCloud && isCloudDictionaryWord(word) && !window.lexiconCloud && cloudBoot) {
-            showStatus('正在连接云端词典…', 'loading');
-            await Promise.race([cloudBoot, new Promise(resolve => setTimeout(resolve, 2500))]);
-            if (requestId !== requestGeneration) return;
-            if (!window.lexiconCloud) {
-                document.getElementById('directGenerateBtn').hidden = false;
-                showStatus('云端词典尚未连接，请稍后重试；也可以选择直接生成', 'error');
-                return;
+        const shouldLookupCloud = !options.force && !options.skipCloud && isCloudDictionaryWord(word);
+        let cloudLookupFailed = !!options.cloudLookupFailed;
+        if (shouldLookupCloud && !window.lexiconCloud) {
+            if (cloudBoot) {
+                showStatus('正在连接云端词典…', 'loading');
+                await Promise.race([cloudBoot, new Promise(resolve => setTimeout(resolve, 2500))]);
+                if (requestId !== requestGeneration) return;
             }
+            if (!window.lexiconCloud) cloudLookupFailed = true;
         }
-        if (!options.force && !options.skipCloud && isCloudDictionaryWord(word) && window.lexiconCloud?.getQuery) {
+        if (shouldLookupCloud && window.lexiconCloud?.getQuery) {
             showStatus('正在查找云端词典…', 'loading');
             let cloud;
             let cloudTimer;
             try {
                 cloud = await Promise.race([
                     window.lexiconCloud.getQuery(word),
-                    new Promise(resolve => { cloudTimer = setTimeout(() => resolve({ status: 'error', message: '读取超时' }), 8000); })
+                    new Promise(resolve => { cloudTimer = setTimeout(() => resolve({ status: 'error', message: '读取超时' }), 4000); })
                 ]);
             } catch (error) { cloud = { status: 'error', message: error.message }; }
             finally { clearTimeout(cloudTimer); }
             if (requestId !== requestGeneration) return;
-            if (cloud?.status === 'error') {
-                document.getElementById('directGenerateBtn').hidden = false;
-                showStatus('云端词典暂时无法读取，请稍后重试；未自动调用 API', 'error');
-                return;
-            }
+            if (!cloud || cloud.status === 'error') cloudLookupFailed = true;
             const record = cloud?.record;
             if (record?.model === MODEL_NAME && isCompatiblePromptVersion(record.prompt_version, word) &&
                 isUsableAnalysisResult(record.content, word, false)) {
@@ -3955,13 +3950,16 @@
                 addHistorySilent(word); pushNavState(word, html);
                 currentResultWord = word;
                 updateFavoriteButton(); updateRegenerateButton();
-                showStatus('已从云端词典打开，无需调用 API', 'success');
+                showStatus(cloud.source === 'cache' ? '已从本机离线词典打开' : '已从云端词典打开，无需调用 API', 'success');
                 return;
             }
-        }
+        } else if (shouldLookupCloud) cloudLookupFailed = true;
 
+        const apiKey = getApiKey();
         if (!apiKey) {
-            showStatus('此词还没有解析缓存，请先展开“连接 DeepSeek”并保存 API 密钥', 'error');
+            showStatus(cloudLookupFailed
+                ? '云端词典暂时无法读取；请先连接 DeepSeek 并保存 API 密钥后重试'
+                : '此词还没有解析缓存，请先展开“连接 DeepSeek”并保存 API 密钥', 'error');
             if (!document.getElementById('apiKeySection').classList.contains('expanded')) expandApiSection();
             shakeElement(document.getElementById('apiKey'));
             return;
@@ -3975,7 +3973,7 @@
         clearResultTOC();
         revealResult();
         resultContent.innerHTML = '<p class="stream-progress">正在连接 AI 引擎…<span class="cursor-blink"></span></p>';
-        showStatus('正在流式生成解析…', 'loading');
+        showStatus(cloudLookupFailed ? '云端读取失败，正在通过 DeepSeek 生成解析…' : '正在流式生成解析…', 'loading');
         scrollToElement(resultDiv);
 
         const streamRenderer = createStreamingRenderer(resultContent);
@@ -4093,7 +4091,7 @@
             if (!isUsableAnalysisResult(markdownAcc, word, validation.isChinese)) {
                 if (retryCount === 0) {
                     streamRenderer.dispose();
-                    return await analyzeWord(1, options);
+                    return await analyzeWord(1, { ...options, skipCloud: true, cloudLookupFailed });
                 }
                 if (options.force && options.previousHtml) {
                     showPartialWarning(`模型没有正确解析“${word}”`);
@@ -4121,11 +4119,16 @@
                 showStatus('新解析已生成，请选择采用或保留原解析', 'success');
                 return;
             }
-            const cacheSaved = addHistory(word, record);
+            const cacheSaved = addHistory(word, record, { saveCloud: !cloudLookupFailed });
             pushNavState(word, finalHtml);
             currentResultWord = word;
             updateFavoriteButton(); updateRegenerateButton();
-            if (cacheSaved) hideStatus();
+            if (cacheSaved) {
+                if (cloudLookupFailed) {
+                    showStatus('解析已保存在本机，云端未写入', 'success');
+                    setTimeout(() => { if (requestId === requestGeneration) hideStatus(); }, 3500);
+                } else hideStatus();
+            }
             else showStatus('解析已显示，但本地存储空间不足，结果未缓存', 'error');
         } catch (error) {
             if (requestId !== requestGeneration) return;
@@ -4135,7 +4138,7 @@
                     ? '网络请求失败；当前通过本地文件打开，建议用本地 HTTP 服务访问，并检查网络或跨域限制'
                     : '网络请求失败，请检查网络连接或浏览器跨域限制') :
                 error.name === 'AbortError' ? '请求已取消' : error.message;
-            showPartialWarning(message);
+            showPartialWarning(cloudLookupFailed ? `云端词典读取失败；${message}` : message);
         } finally {
             clearTimeout(safetyTimer);
             streamRenderer.dispose();
@@ -4890,7 +4893,7 @@
 <script type="module">
     import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
     import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-    import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, addDoc, deleteDoc, getDoc, getDocs, getDocsFromServer, query, orderBy, documentId, startAfter, limit, onSnapshot } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+    import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, addDoc, deleteDoc, getDoc, getDocFromCache, getDocs, getDocsFromServer, query, orderBy, documentId, startAfter, limit, onSnapshot } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 
     const firebaseConfig = {
         apiKey: 'AIzaSyCwnIOgEkgavgJ8QYuZB2gzoRwtqEzK2TU',
@@ -4961,11 +4964,24 @@
             await firstAuth;
             const uid = activeUser?.uid;
             if (!uid) return { status: 'guest' };
+            const reference = doc(path(uid, 'queries'), recordId(word));
             try {
-                const snapshot = await getDoc(doc(path(uid, 'queries'), recordId(word)));
+                // A previously opened cloud entry can survive local result-cache eviction.
+                const cached = await getDocFromCache(reference).catch(() => null);
                 if (activeUser?.uid !== uid) return { status: 'error', message: '账号已切换' };
+                const cachedRecord = cached?.exists() && !cached.data().deleted ? cached.data().record : null;
+                if (cachedRecord?.model === MODEL_NAME && isCompatiblePromptVersion(cachedRecord.prompt_version, word) &&
+                    isUsableAnalysisResult(cachedRecord.content, word, false)) {
+                    return { status: 'found', record: cachedRecord, source: 'cache' };
+                }
+                const snapshot = await getDoc(reference);
+                if (activeUser?.uid !== uid) return { status: 'error', message: '账号已切换' };
+                if (!snapshot.exists() && snapshot.metadata?.fromCache) {
+                    return { status: 'error', message: '本机没有该词条，暂时无法确认云端是否存在' };
+                }
                 if (!snapshot.exists() || snapshot.data().deleted) return { status: 'missing' };
-                return { status: 'found', record: snapshot.data().record };
+                return { status: 'found', record: snapshot.data().record,
+                    source: snapshot.metadata?.fromCache ? 'cache' : 'server' };
             } catch (error) { return { status: 'error', message: error.message }; }
         },
         async exportDictionary(onProgress, shouldCancel) {

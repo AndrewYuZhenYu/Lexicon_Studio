@@ -970,6 +970,22 @@
             }
             return list;
         }
+        function refreshVocabularyUi(word) {
+            vocabularyKeys = new Set((vocabularyList()?.entries || []).map(entry => favoriteKey(entry.word)));
+            refreshPicker();
+            if (isVocabularyList(currentList())) { render(); return; }
+            const added = vocabularyKeys.has(favoriteKey(word));
+            for (const row of $('entries').querySelectorAll('.entry')) {
+                const entry = currentList()?.entries[Number(row.dataset.index)];
+                if (!entry || favoriteKey(entry.word) !== favoriteKey(word)) continue;
+                const button = row.querySelector('.row-vocab-action');
+                if (!button) continue;
+                button.classList.toggle('added', added);
+                button.querySelector('.row-vocab-glyph').textContent = added ? '✓' : '＋';
+                button.setAttribute('aria-label', added ? `将 ${word} 移出生词表` : `将 ${word} 加入生词表`);
+                button.title = added ? '移出生词表' : '加入生词表';
+            }
+        }
         function addToVocabulary(entry, sourceList = null, sourceLabel = '手动添加') {
             const vocabulary = vocabularyList();
             if (!vocabulary) return false;
@@ -997,7 +1013,7 @@
                     order: vocabulary.entries.length, createdAt: now, updatedAt: now, savedAt: now, sources: [source] });
             }
             vocabulary.updatedAt = now;
-            save(); refreshPicker(); render();
+            save(); refreshVocabularyUi(entry.word);
             notify(existing ? `已为 ${entry.word} 补充来源记录` : `已将 ${entry.word} 加入生词表`);
             return true;
         }
@@ -1009,7 +1025,7 @@
             const now = Math.max(Date.now(), (entry.savedAt || entry.createdAt || 0) + 1);
             state.deleted.entries.push({ listId: VOCAB_LIST_ID, entryId: entry.id, deletedAt: now });
             vocabulary.updatedAt = now;
-            save(); refreshPicker(); render();
+            save(); refreshVocabularyUi(word);
             notify(`已将 ${word} 移出生词表`);
             return true;
         }
@@ -1995,7 +2011,7 @@
         $('sortSelect').value = state.sort;
         $('addForm').inert = true;
         refreshPicker(); render(); installEvents(); observeWordColumns();
-        $('dictionaryFrame').src = 'dictionary_workspace_right.html?v=15';
+        $('dictionaryFrame').src = 'dictionary_workspace_right.html?v=16';
         window.dispatchEvent(new Event('wordlist:ready'));
         }
         initialize().catch(error => notify(`词表初始化失败：${error.message}`));
