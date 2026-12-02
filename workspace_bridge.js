@@ -1,4 +1,4 @@
-// Companion for dictionary_workspace.html. The original v10.5 page remains available.
+// Companion for the generated right-hand dictionary page.
 (() => {
     'use strict';
     const CHANNEL = 'dictionary-workspace-v1';

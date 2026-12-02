@@ -2011,12 +2011,12 @@
         $('sortSelect').value = state.sort;
         $('addForm').inert = true;
         refreshPicker(); render(); installEvents(); observeWordColumns();
-        $('dictionaryFrame').src = 'dictionary_workspace_right.html?v=16';
+        $('dictionaryFrame').src = 'dictionary_workspace_right.html?v=17';
         window.dispatchEvent(new Event('wordlist:ready'));
         }
         initialize().catch(error => notify(`词表初始化失败：${error.message}`));
     })();
     </script>
-    <script type="module" src="workspace_cloud.js?v=sync-retry-1"></script>
+    <script type="module" src="workspace_cloud.js?v=query-reader-1"></script>
 </body>
 </html>

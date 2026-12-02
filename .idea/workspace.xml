@@ -1,0 +1,257 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="AutoImportSettings">
+    <option name="autoReloadType" value="SELECTIVE" />
+  </component>
+  <component name="ChangeListManager">
+    <list default="true" id="fff9b33d-ce34-45bb-9617-5f2615c8ee33" name="更改" comment="修复bug">
+      <change beforePath="$PROJECT_DIR$/.gitignore" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/.gitignore" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/Lexicon_Studio.iml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/modules.xml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/vcs.xml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/assets/huanyu-wentong-mark-transparent.png" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/assets/huanyu-wentong-wordmark-classic.png" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/assets/huanyu-wentong-wordmark-transparent.png" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/dictionary_v10.5.html" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/dictionary_v11.html" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/dictionary_workspace.html" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/dictionary_workspace_right.html" beforeDir="false" afterPath="$PROJECT_DIR$/dictionary_workspace_right.html" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/index.html" beforeDir="false" afterPath="$PROJECT_DIR$/index.html" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/workspace_bridge.js" beforeDir="false" afterPath="$PROJECT_DIR$/workspace_bridge.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/workspace_cloud.js" beforeDir="false" afterPath="$PROJECT_DIR$/workspace_cloud.js" afterDir="false" />
+    </list>
+    <option name="SHOW_DIALOG" value="false" />
+    <option name="HIGHLIGHT_CONFLICTS" value="true" />
+    <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
+    <option name="LAST_RESOLUTION" value="IGNORE" />
+  </component>
+  <component name="Git.Settings">
+    <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
+  </component>
+  <component name="GitHubPullRequestSearchHistory">{
+  &quot;lastFilter&quot;: {
+    &quot;state&quot;: &quot;OPEN&quot;,
+    &quot;assignee&quot;: &quot;AndrewYuZhenYu&quot;
+  }
+}</component>
+  <component name="GithubPullRequestsUISettings">{
+  &quot;selectedUrlAndAccountId&quot;: {
+    &quot;url&quot;: &quot;https://github.com/AndrewYuZhenYu/Lexicon_Studio.git&quot;,
+    &quot;accountId&quot;: &quot;3d58e77c-785c-48e5-b358-cec72ebe3c2b&quot;
+  }
+}</component>
+  <component name="ProjectColorInfo">{
+  &quot;associatedIndex&quot;: 0,
+  &quot;fromUser&quot;: false
+}</component>
+  <component name="ProjectId" id="3MXH5QXYhtmUS6MCL7xTMNRLxvC" />
+  <component name="ProjectViewState">
+    <option name="compactDirectories" value="true" />
+    <option name="foldersAlwaysOnTop" value="false" />
+    <option name="hideEmptyMiddlePackages" value="true" />
+    <option name="showExcludedFiles" value="false" />
+    <option name="showLibraryContents" value="true" />
+    <option name="sortByType" value="true" />
+    <option name="sortKey" value="BY_TYPE" />
+  </component>
+  <component name="PropertiesComponent">{
+  &quot;keyToString&quot;: {
+    &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.typescript.service.memoryLimit.init&quot;: &quot;true&quot;,
+    &quot;codeWithMe.voiceChat.enabledByDefault&quot;: &quot;false&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;main&quot;,
+    &quot;javascript.preferred.runtime.type.id&quot;: &quot;node&quot;,
+    &quot;last_opened_file_path&quot;: &quot;/Users/andrewyu/Documents/Projects/Lexicon_Studio&quot;,
+    &quot;node.js.detected.package.eslint&quot;: &quot;true&quot;,
+    &quot;node.js.detected.package.tslint&quot;: &quot;true&quot;,
+    &quot;node.js.selected.package.eslint&quot;: &quot;(autodetect)&quot;,
+    &quot;node.js.selected.package.tslint&quot;: &quot;(autodetect)&quot;,
+    &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
+    &quot;settings.editor.selected.configurable&quot;: &quot;project.propVCSSupport.CommitDialog&quot;,
+    &quot;vue.rearranger.settings.migration&quot;: &quot;true&quot;
+  }
+}</component>
+  <component name="SharedIndexes">
+    <attachedChunks>
+      <set>
+        <option value="bundled-js-predefined-d6986cc7102b-31caf2ab9e3c-JavaScript-WS-261.25134.101" />
+      </set>
+    </attachedChunks>
+  </component>
+  <component name="TaskManager">
+    <task active="true" id="Default" summary="默认任务">
+      <changelist id="fff9b33d-ce34-45bb-9617-5f2615c8ee33" name="更改" comment="" />
+      <created>1795489809249</created>
+      <option name="number" value="Default" />
+      <option name="presentableId" value="Default" />
+      <updated>1795489809249</updated>
+      <workItem from="1795489810468" duration="40000" />
+      <workItem from="1795489876880" duration="111000" />
+      <workItem from="1795688593734" duration="2376000" />
+      <workItem from="1795748643528" duration="1196000" />
+      <workItem from="1795872513252" duration="867000" />
+      <workItem from="1795911423676" duration="4176000" />
+      <workItem from="1795941669305" duration="1054000" />
+      <workItem from="1796001026346" duration="412000" />
+      <workItem from="1796097156934" duration="1393000" />
+      <workItem from="1796136338806" duration="606000" />
+      <workItem from="1796137056523" duration="66000" />
+      <workItem from="1796180047957" duration="2413000" />
+      <workItem from="1796202695986" duration="645000" />
+      <workItem from="1796204451598" duration="2616000" />
+      <workItem from="1796208991523" duration="1047000" />
+    </task>
+    <task id="LOCAL-00001" summary="10.1版本更新，添加粘贴板选项">
+      <option name="closed" value="true" />
+      <created>1795489840617</created>
+      <option name="number" value="00001" />
+      <option name="presentableId" value="LOCAL-00001" />
+      <option name="project" value="LOCAL" />
+      <updated>1795489840617</updated>
+    </task>
+    <task id="LOCAL-00002" summary="重磅更新">
+      <option name="closed" value="true" />
+      <created>1795688654202</created>
+      <option name="number" value="00002" />
+      <option name="presentableId" value="LOCAL-00002" />
+      <option name="project" value="LOCAL" />
+      <updated>1795688654202</updated>
+    </task>
+    <task id="LOCAL-00003" summary="更新README">
+      <option name="closed" value="true" />
+      <created>1795698694641</created>
+      <option name="number" value="00003" />
+      <option name="presentableId" value="LOCAL-00003" />
+      <option name="project" value="LOCAL" />
+      <updated>1795698694641</updated>
+    </task>
+    <task id="LOCAL-00004" summary="更新README（修复）">
+      <option name="closed" value="true" />
+      <created>1795699060905</created>
+      <option name="number" value="00004" />
+      <option name="presentableId" value="LOCAL-00004" />
+      <option name="project" value="LOCAL" />
+      <updated>1795699060905</updated>
+    </task>
+    <task id="LOCAL-00005" summary="修复ipad端bug">
+      <option name="closed" value="true" />
+      <created>1795700871848</created>
+      <option name="number" value="00005" />
+      <option name="presentableId" value="LOCAL-00005" />
+      <option name="project" value="LOCAL" />
+      <updated>1795700871848</updated>
+    </task>
+    <task id="LOCAL-00006" summary="UI升级修复">
+      <option name="closed" value="true" />
+      <created>1795749029470</created>
+      <option name="number" value="00006" />
+      <option name="presentableId" value="LOCAL-00006" />
+      <option name="project" value="LOCAL" />
+      <updated>1795749029470</updated>
+    </task>
+    <task id="LOCAL-00007" summary="bug修复，修复功能重复">
+      <option name="closed" value="true" />
+      <created>1795752650121</created>
+      <option name="number" value="00007" />
+      <option name="presentableId" value="LOCAL-00007" />
+      <option name="project" value="LOCAL" />
+      <updated>1795752650121</updated>
+    </task>
+    <task id="LOCAL-00008" summary="全新升级">
+      <option name="closed" value="true" />
+      <created>1795918492520</created>
+      <option name="number" value="00008" />
+      <option name="presentableId" value="LOCAL-00008" />
+      <option name="project" value="LOCAL" />
+      <updated>1795918492521</updated>
+    </task>
+    <task id="LOCAL-00009" summary="部分bug修复">
+      <option name="closed" value="true" />
+      <created>1795919112302</created>
+      <option name="number" value="00009" />
+      <option name="presentableId" value="LOCAL-00009" />
+      <option name="project" value="LOCAL" />
+      <updated>1795919112302</updated>
+    </task>
+    <task id="LOCAL-00010" summary="修复部分bug，改善用户体验">
+      <option name="closed" value="true" />
+      <created>1795919562408</created>
+      <option name="number" value="00010" />
+      <option name="presentableId" value="LOCAL-00010" />
+      <option name="project" value="LOCAL" />
+      <updated>1795919562408</updated>
+    </task>
+    <task id="LOCAL-00011" summary="继续修复部分bug，改善用户体验">
+      <option name="closed" value="true" />
+      <created>1795920479966</created>
+      <option name="number" value="00011" />
+      <option name="presentableId" value="LOCAL-00011" />
+      <option name="project" value="LOCAL" />
+      <updated>1795920479966</updated>
+    </task>
+    <task id="LOCAL-00012" summary="日常更新">
+      <option name="closed" value="true" />
+      <created>1796180924672</created>
+      <option name="number" value="00012" />
+      <option name="presentableId" value="LOCAL-00012" />
+      <option name="project" value="LOCAL" />
+      <updated>1796180924672</updated>
+    </task>
+    <task id="LOCAL-00013" summary="daily update">
+      <option name="closed" value="true" />
+      <created>1796182318564</created>
+      <option name="number" value="00013" />
+      <option name="presentableId" value="LOCAL-00013" />
+      <option name="project" value="LOCAL" />
+      <updated>1796182318564</updated>
+    </task>
+    <task id="LOCAL-00014" summary="daily update">
+      <option name="closed" value="true" />
+      <created>1796184977073</created>
+      <option name="number" value="00014" />
+      <option name="presentableId" value="LOCAL-00014" />
+      <option name="project" value="LOCAL" />
+      <updated>1796184977073</updated>
+    </task>
+    <task id="LOCAL-00015" summary="修复bug">
+      <option name="closed" value="true" />
+      <created>1796202704862</created>
+      <option name="number" value="00015" />
+      <option name="presentableId" value="LOCAL-00015" />
+      <option name="project" value="LOCAL" />
+      <updated>1796202704862</updated>
+    </task>
+    <option name="localTasksCounter" value="16" />
+    <servers />
+  </component>
+  <component name="TypeScriptGeneratedFilesManager">
+    <option name="version" value="3" />
+  </component>
+  <component name="VcsManagerConfiguration">
+    <option name="CHECK_CODE_SMELLS_BEFORE_PROJECT_COMMIT" value="false" />
+    <option name="CHECK_NEW_TODO" value="false" />
+    <MESSAGE value="10.1版本更新，添加粘贴板选项" />
+    <MESSAGE value="重磅更新" />
+    <MESSAGE value="更新README" />
+    <MESSAGE value="更新README（修复）" />
+    <MESSAGE value="修复ipad端bug" />
+    <MESSAGE value="UI升级修复" />
+    <MESSAGE value="bug修复，修复功能重复" />
+    <MESSAGE value="全新升级" />
+    <MESSAGE value="部分bug修复" />
+    <MESSAGE value="修复部分bug，改善用户体验" />
+    <MESSAGE value="继续修复部分bug，改善用户体验" />
+    <MESSAGE value="Synchronize light and dark theme transitions" />
+    <MESSAGE value="日常更新" />
+    <MESSAGE value="Merge remote-tracking branch 'origin/main'" />
+    <MESSAGE value="daily update" />
+    <MESSAGE value="修复bug" />
+    <option name="LAST_COMMIT_MESSAGE" value="修复bug" />
+    <option name="NON_MODAL_COMMIT_POSTPONE_SLOW_CHECKS" value="false" />
+  </component>
+</project>

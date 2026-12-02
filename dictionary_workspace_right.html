@@ -3918,6 +3918,7 @@
 
         const shouldLookupCloud = !options.force && !options.skipCloud && isCloudDictionaryWord(word);
         let cloudLookupFailed = !!options.cloudLookupFailed;
+        let cloudFailureReason = '';
         if (shouldLookupCloud && !window.lexiconCloud) {
             if (cloudBoot) {
                 showStatus('正在连接云端词典…', 'loading');
@@ -3933,12 +3934,18 @@
             try {
                 cloud = await Promise.race([
                     window.lexiconCloud.getQuery(word),
-                    new Promise(resolve => { cloudTimer = setTimeout(() => resolve({ status: 'error', message: '读取超时' }), 4000); })
+                    new Promise(resolve => { cloudTimer = setTimeout(() => resolve({ status: 'error', message: '读取超时' }), 8000); })
                 ]);
             } catch (error) { cloud = { status: 'error', message: error.message }; }
             finally { clearTimeout(cloudTimer); }
             if (requestId !== requestGeneration) return;
-            if (!cloud || cloud.status === 'error') cloudLookupFailed = true;
+            if (!cloud || cloud.status === 'error' || cloud.status === 'guest') {
+                cloudLookupFailed = true;
+                cloudFailureReason = cloud?.code && cloud.code !== 'unknown' ? cloud.code
+                    : cloud?.status === 'guest' ? '词典账号未登录'
+                    : cloud?.message === '读取超时' ? '读取超时' : '读取失败';
+                console.warn('Cloud dictionary read failed:', cloud?.status, cloud?.code, cloud?.message);
+            }
             const record = cloud?.record;
             if (record?.model === MODEL_NAME && isCompatiblePromptVersion(record.prompt_version, word) &&
                 isUsableAnalysisResult(record.content, word, false)) {
@@ -3958,7 +3965,7 @@
         const apiKey = getApiKey();
         if (!apiKey) {
             showStatus(cloudLookupFailed
-                ? '云端词典暂时无法读取；请先连接 DeepSeek 并保存 API 密钥后重试'
+                ? `云端词典暂时无法读取${cloudFailureReason ? `（${cloudFailureReason}）` : ''}；请先连接 DeepSeek 并保存 API 密钥后重试`
                 : '此词还没有解析缓存，请先展开“连接 DeepSeek”并保存 API 密钥', 'error');
             if (!document.getElementById('apiKeySection').classList.contains('expanded')) expandApiSection();
             shakeElement(document.getElementById('apiKey'));
@@ -3973,7 +3980,7 @@
         clearResultTOC();
         revealResult();
         resultContent.innerHTML = '<p class="stream-progress">正在连接 AI 引擎…<span class="cursor-blink"></span></p>';
-        showStatus(cloudLookupFailed ? '云端读取失败，正在通过 DeepSeek 生成解析…' : '正在流式生成解析…', 'loading');
+        showStatus(cloudLookupFailed ? `云端读取失败${cloudFailureReason ? `（${cloudFailureReason}）` : ''}，正在通过 DeepSeek 生成解析…` : '正在流式生成解析…', 'loading');
         scrollToElement(resultDiv);
 
         const streamRenderer = createStreamingRenderer(resultContent);
@@ -4893,7 +4900,7 @@
 <script type="module">
     import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
     import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-    import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, addDoc, deleteDoc, getDoc, getDocFromCache, getDocs, getDocsFromServer, query, orderBy, documentId, startAfter, limit, onSnapshot } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+    import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, addDoc, deleteDoc, getDoc, getDocFromCache, getDocFromServer, getDocs, getDocsFromServer, query, orderBy, documentId, startAfter, limit, onSnapshot } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 
     const firebaseConfig = {
         apiKey: 'AIzaSyCwnIOgEkgavgJ8QYuZB2gzoRwtqEzK2TU',
@@ -4959,30 +4966,60 @@
         for (const { action, uid } of actions) await write(action, uid);
     }
     window.addEventListener('online', () => { if (ready) void flushPending(); });
+    async function readOwnQuery(word) {
+        await firstAuth;
+        const uid = activeUser?.uid;
+        if (!uid) return { status: 'guest' };
+        const reference = doc(path(uid, 'queries'), recordId(word));
+        // Do not let a slow IndexedDB read prevent an iPad from asking the server.
+        // Give a warm cache a brief chance to respond before starting a billable read.
+        const cachedLookup = getDocFromCache(reference).then(snapshot => {
+            const cachedRecord = snapshot.exists() && !snapshot.data().deleted ? snapshot.data().record : null;
+            return cachedRecord?.model === MODEL_NAME &&
+                isCompatiblePromptVersion(cachedRecord.prompt_version, word) &&
+                isUsableAnalysisResult(cachedRecord.content, word, false)
+                ? { status: 'found', record: cachedRecord, source: 'cache' } : null;
+        }).catch(() => null);
+        let cacheTimer;
+        const earlyCache = await Promise.race([
+            cachedLookup,
+            new Promise(resolve => { cacheTimer = setTimeout(() => resolve(null), 200); })
+        ]);
+        clearTimeout(cacheTimer);
+        if (activeUser?.uid !== uid) return { status: 'error', message: '账号已切换' };
+        if (earlyCache) return earlyCache;
+        const serverLookup = getDocFromServer(reference).then(snapshot => {
+            if (!snapshot.exists() || snapshot.data().deleted) return { status: 'missing', source: 'server' };
+            return { status: 'found', record: snapshot.data().record, source: 'server' };
+        }).catch(error => ({ status: 'error', message: error.message, code: error.code || 'unknown' }));
+        const result = await Promise.race([cachedLookup.then(hit => hit || serverLookup), serverLookup]);
+        return activeUser?.uid === uid ? result : { status: 'error', message: '账号已切换' };
+    }
     window.lexiconCloud = {
         async getQuery(word) {
-            await firstAuth;
-            const uid = activeUser?.uid;
-            if (!uid) return { status: 'guest' };
-            const reference = doc(path(uid, 'queries'), recordId(word));
+            let parentLookup = null;
             try {
-                // A previously opened cloud entry can survive local result-cache eviction.
-                const cached = await getDocFromCache(reference).catch(() => null);
-                if (activeUser?.uid !== uid) return { status: 'error', message: '账号已切换' };
-                const cachedRecord = cached?.exists() && !cached.data().deleted ? cached.data().record : null;
-                if (cachedRecord?.model === MODEL_NAME && isCompatiblePromptVersion(cachedRecord.prompt_version, word) &&
-                    isUsableAnalysisResult(cachedRecord.content, word, false)) {
-                    return { status: 'found', record: cachedRecord, source: 'cache' };
-                }
-                const snapshot = await getDoc(reference);
-                if (activeUser?.uid !== uid) return { status: 'error', message: '账号已切换' };
-                if (!snapshot.exists() && snapshot.metadata?.fromCache) {
-                    return { status: 'error', message: '本机没有该词条，暂时无法确认云端是否存在' };
-                }
-                if (!snapshot.exists() || snapshot.data().deleted) return { status: 'missing' };
-                return { status: 'found', record: snapshot.data().record,
-                    source: snapshot.metadata?.fromCache ? 'cache' : 'server' };
-            } catch (error) { return { status: 'error', message: error.message }; }
+                const parentCloud = window.parent?.lexiconWorkspaceCloud;
+                if (parentCloud?.getQuery) parentLookup = Promise.resolve(parentCloud.getQuery(word))
+                    .catch(error => ({ status: 'error', message: error.message }));
+            } catch { /* Standalone or cross-origin page: use this frame's connection. */ }
+            if (!parentLookup) return readOwnQuery(word);
+            let parentTimer;
+            const earlyParent = await Promise.race([
+                parentLookup,
+                new Promise(resolve => { parentTimer = setTimeout(() => resolve(null), 200); })
+            ]);
+            clearTimeout(parentTimer);
+            const confirmed = result => result?.status === 'found' || result?.status === 'missing';
+            if (confirmed(earlyParent)) return earlyParent;
+            const ownLookup = readOwnQuery(word);
+            const first = await Promise.race([
+                parentLookup.then(result => ({ source: 'parent', result })),
+                ownLookup.then(result => ({ source: 'own', result }))
+            ]);
+            if (confirmed(first.result)) return first.result;
+            const second = await (first.source === 'parent' ? ownLookup : parentLookup);
+            return confirmed(second) ? second : first.source === 'own' ? first.result : second;
         },
         async exportDictionary(onProgress, shouldCancel) {
             const uid = activeUser?.uid;

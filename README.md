@@ -55,13 +55,10 @@ dictionary_workspace_right.html  右侧 v11 查词页面
 workspace_bridge.js              左右两侧的查询与收藏消息
 workspace_right_enhancements.js  右侧快捷目录交互
 vendor/fflate.min.js             XLSX 压缩文件读写所需的本地库
-dictionary_workspace.html        双栏入口的同版本副本
-dictionary_v11.html              v11 单独查词页面
-dictionary_v10.5.html            保留的原版查词页面
-assets/                          顶栏透明标志与原图字样
+assets/                          favicon 与顶栏 WebP 标志和字样
 ```
 
-`index.html` 在父页面管理词表，右侧通过同源 `iframe` 加载查词页；两侧使用 `postMessage` 传递查询和收藏操作。导入文件在浏览器中解析、过滤和去重，再写入本地词表。`workspace_cloud.js` 把处理后的词表拆分为 Firestore 文档并与登录账号合并；右侧查词页独立同步解析、历史和收藏。项目使用原生 HTML、CSS、JavaScript、Firebase 和 DeepSeek，无前端打包器。
+`index.html` 在父页面管理词表，右侧通过同源 `iframe` 加载查词页；两侧使用 `postMessage` 传递查询和收藏操作。导入文件在浏览器中解析、过滤和去重，再写入本地词表。`workspace_cloud.js` 把处理后的词表拆分为 Firestore 文档并与登录账号合并；右侧同步解析、历史和收藏；双栏查词优先通过主页已登录的 Firestore 连接读取云端解析，失败时再尝试右侧连接。项目使用原生 HTML、CSS、JavaScript、Firebase 和 DeepSeek，无前端打包器。
 
 本发布仓库不包含自动化测试或本地 API 代理。若要自行部署并使用**自己的**云同步服务，需要将 `workspace_cloud.js` 和 `dictionary_workspace_right.html` 中的 Firebase 配置改为自己的项目，并配置只允许用户访问本人数据的 Firestore 规则。当前发布文件指向项目现有的 Firebase 服务；仅复制网页文件不会自动创建独立数据库。
 

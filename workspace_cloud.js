@@ -1,7 +1,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
 import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
 import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
-    collection, doc, getDocsFromServer, onSnapshot, runTransaction } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+    collection, doc, getDocFromServer, getDocsFromServer, onSnapshot, runTransaction } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 
 const firebaseConfig = {
     apiKey: 'AIzaSyCwnIOgEkgavgJ8QYuZB2gzoRwtqEzK2TU',
@@ -41,6 +41,22 @@ const paths = uid => ({
     lists: collection(db, 'users', uid, 'wordlists'),
     buckets: collection(db, 'users', uid, 'wordlistChunks')
 });
+const queryId = word => btoa(String.fromCharCode(...new TextEncoder().encode(word.toLowerCase().trim())))
+    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+window.lexiconWorkspaceCloud = {
+    async getQuery(word) {
+        const uid = activeUid;
+        if (!uid || auth.currentUser?.uid !== uid) return { status: 'guest' };
+        try {
+            const snapshot = await getDocFromServer(doc(collection(db, 'users', uid, 'queries'), queryId(word)));
+            if (auth.currentUser?.uid !== uid) return { status: 'error', message: '账号已切换' };
+            if (!snapshot.exists() || snapshot.data().deleted) return { status: 'missing', source: 'server' };
+            return { status: 'found', record: snapshot.data().record, source: 'server' };
+        } catch (error) {
+            return { status: 'error', message: error.message, code: error.code || 'unknown' };
+        }
+    }
+};
 const clean = value => JSON.parse(JSON.stringify(value));
 const current = token => token === generation && auth.currentUser?.uid === activeUid;
 
