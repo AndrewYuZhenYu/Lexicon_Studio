@@ -23,13 +23,13 @@
     if (favoriteShortcut?.before && document.createElement) {
         const style = document.createElement('style');
         style.textContent = `.quick-vocabulary { bottom: max(200px, calc(env(safe-area-inset-bottom) + 192px));
-            border-color: rgba(51, 143, 103, .3); background: rgba(212, 246, 233, .86); color: #268766; }
-            .quick-vocabulary[aria-pressed="true"] { background: rgba(203, 243, 223, .92); }
+            border-color: rgba(111, 87, 180, .24); background: rgba(235, 230, 252, .88); color: #7057b2; }
+            .quick-vocabulary[aria-pressed="true"] { border-color: rgba(76, 157, 109, .2); background: rgba(232, 249, 237, .92); color: #3b9069; }
             .quick-vocabulary .added-mark { display: none; }
             .quick-vocabulary[aria-pressed="true"] .add-mark { display: none; }
             .quick-vocabulary[aria-pressed="true"] .added-mark { display: initial; }
-            [data-theme="dark"] .quick-vocabulary { background: rgba(31, 84, 69, .82); color: #a4ead0; }
-            [data-theme="dark"] .quick-vocabulary[aria-pressed="true"] { background: rgba(38, 104, 81, .9); }`;
+            [data-theme="dark"] .quick-vocabulary { border-color: rgba(167, 143, 232, .3); background: rgba(68, 55, 108, .84); color: #d5c6ff; }
+            [data-theme="dark"] .quick-vocabulary[aria-pressed="true"] { border-color: rgba(116, 194, 145, .25); background: rgba(37, 83, 60, .82); color: #b8eccb; }`;
         document.head.appendChild(style);
         quickVocabularyButton = document.createElement('button');
         quickVocabularyButton.type = 'button';
