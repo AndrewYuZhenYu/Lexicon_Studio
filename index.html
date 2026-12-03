@@ -193,6 +193,9 @@
         .edit-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
         .edit-actions button { padding: 9px 15px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); color: var(--ink); }
         .edit-actions button[type="submit"] { border-color: var(--blue); background: var(--blue); color: white; }
+        .edit-actions button[hidden] { display: none; }
+        .edit-actions .bookmark-dialog-delete { margin-right: auto; border-color: #e9bcc2; color: #b63e4d; }
+        .edit-actions .bookmark-dialog-delete:hover { background: #fff2f3; }
         .toast { position: fixed; z-index: 20; left: 50%; bottom: 25px; transform: translateX(-50%); padding: 10px 16px; border-radius: 10px; background: #202b42; color: white; font-size: 14px; box-shadow: 0 8px 24px #17203438; max-width: min(90vw, 500px); text-align: center; display: none; }
         .toast.visible { display: block; }
         @media (prefers-reduced-motion: reduce) {
@@ -608,6 +611,7 @@
             <h2 id="bookmarkDialogTitle">添加书签</h2>
             <input id="bookmarkName" maxlength="60" required aria-label="书签名称" placeholder="例如：第二单元 / 上次学到这里">
             <div class="edit-actions">
+                <button type="button" class="bookmark-dialog-delete" id="deleteBookmark" hidden>删除书签</button>
                 <button type="button" id="cancelBookmark">取消</button>
                 <button type="submit">保存书签</button>
             </div>
@@ -1643,6 +1647,7 @@
             state.bookmarkTarget = { listId, entryId };
             $('bookmarkDialogTitle').textContent = bookmarkName(entry) ? '编辑书签' : '添加书签';
             $('bookmarkName').value = bookmarkName(entry);
+            $('deleteBookmark').hidden = !bookmarkName(entry);
             closeMenu();
             $('bookmarkDialog').showModal();
             $('bookmarkName').focus();
@@ -1674,8 +1679,8 @@
             const list = state.lists.find(item => item.id === listId);
             const entry = list?.entries.find(item => item.id === entryId);
             const name = bookmarkName(entry);
-            if (!name) { notify('书签已不存在'); return; }
-            if (askConfirmation && !confirm(`删除书签“${name}”？对应词条会保留。`)) return;
+            if (!name) { notify('书签已不存在'); return false; }
+            if (askConfirmation && !confirm(`删除书签“${name}”？对应词条会保留。`)) return false;
             const now = Math.max(Date.now(), (entry.bookmark?.updatedAt || 0) + 1, (entry.updatedAt || 0) + 1);
             entry.bookmark = { name: '', updatedAt: now };
             entry.updatedAt = now;
@@ -1683,6 +1688,13 @@
             if (state.selected === listId) render();
             if (!$('bookmarkPopover').hidden) renderBookmarkResults();
             notify(`已删除书签“${name}”`);
+            return true;
+        }
+        function deleteBookmarkFromDialog() {
+            const target = state.bookmarkTarget;
+            if (!target || !removeBookmarkFor(target.listId, target.entryId, true)) return;
+            $('bookmarkDialog').close();
+            state.bookmarkTarget = null;
         }
         function removeBookmark() {
             const entry = currentList()?.entries[state.menuIndex];
@@ -2029,6 +2041,7 @@
             $('menuBookmarkRemove').addEventListener('click', removeBookmark);
             $('menuDelete').addEventListener('click', deleteEntry);
             $('bookmarkForm').addEventListener('submit', saveBookmark);
+            $('deleteBookmark').addEventListener('click', deleteBookmarkFromDialog);
             $('cancelBookmark').addEventListener('click', () => { $('bookmarkDialog').close(); state.bookmarkTarget = null; });
             document.addEventListener('pointerdown', event => {
                 if (!event.target.closest('#actionMenu, .more-button, .word-button')) closeMenu();
