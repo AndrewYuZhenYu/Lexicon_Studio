@@ -164,14 +164,21 @@
         .bookmark-popover label { display: block; margin-bottom: 8px; color: var(--muted); font-size: 12px; font-weight: 700; }
         .bookmark-popover input { width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--canvas); color: var(--ink); font-size: 14px; }
         .bookmark-results { max-height: min(48dvh, 350px); overflow-y: auto; margin-top: 9px; }
-        .bookmark-results button { display: flex; align-items: center; gap: 9px; width: 100%; padding: 10px; border: 0; border-radius: 9px; background: transparent; color: var(--ink); text-align: left; }
-        .bookmark-results button:hover { background: var(--blue-soft); }
+        .bookmark-result { display: flex; align-items: center; gap: 2px; min-width: 0; border-radius: 9px; }
+        .bookmark-result:hover { background: var(--blue-soft); }
+        .bookmark-jump { display: flex; align-items: center; gap: 9px; flex: 1; min-width: 0; padding: 10px 6px 10px 10px; border: 0; border-radius: 9px; background: transparent; color: var(--ink); text-align: left; }
+        .bookmark-jump > span:last-child { min-width: 0; }
+        .bookmark-actions { display: flex; flex: none; gap: 2px; padding-right: 5px; }
+        .bookmark-actions button { padding: 6px 4px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-size: 12px; white-space: nowrap; }
+        .bookmark-actions button:hover { background: var(--surface); color: var(--blue); }
+        .bookmark-actions .bookmark-delete:hover { color: #b63e4d; }
         .bookmark-results .bookmark-result-icon { color: var(--star); font-size: 19px; }
         .bookmark-results strong, .bookmark-results small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .bookmark-results strong { font-size: 14px; }
         .bookmark-results small, .bookmark-empty { color: var(--muted); font-size: 12px; }
         .bookmark-empty { padding: 12px 6px; line-height: 1.5; }
-        .bookmark-divider { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; min-width: 0; margin: 3px 0 8px; color: #945d0a; font-size: 12px; font-weight: 750; }
+        .bookmark-divider { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; margin: 3px 0 8px; padding: 0; border: 0; background: transparent; color: #945d0a; font-size: 12px; font-weight: 750; cursor: pointer; }
+        .bookmark-divider:hover .bookmark-divider-label { border-color: #d99c2d; background: #fff0c2; }
         .bookmark-divider::before, .bookmark-divider::after { content: ''; height: 2px; min-width: 12px; flex: 1; background: linear-gradient(90deg, #dfb15a, #f2d697); border-radius: 99px; }
         .bookmark-divider::after { background: linear-gradient(90deg, #f2d697, #dfb15a); }
         .bookmark-divider-label { display: inline-flex; align-items: center; gap: 6px; max-width: min(80%, 360px); padding: 5px 11px; border: 1px solid #e9c778; border-radius: 99px; background: #fff7df; box-shadow: 0 2px 8px #a879191c; }
@@ -798,9 +805,8 @@
             try { return JSON.parse(localStorage.getItem(storageKey(key)) || '{}'); }
             catch { return {}; }
         }
-        function save(touch = true) {
-            const list = currentList();
-            if (list && touch) list.updatedAt = Date.now();
+        function save(touch = true, changedList = currentList()) {
+            if (changedList && touch) changedList.updatedAt = Date.now();
             const snapshot = { schemaVersion: 1, lists: state.lists, deleted: state.deleted, selected: state.selected };
             const copy = structuredClone(snapshot);
             const key = archiveKey;
@@ -814,7 +820,7 @@
                     return false;
                 }
             });
-            if (touch) window.dispatchEvent(new CustomEvent('wordlist:changed', { detail: { listId: state.selected, updatedAt: Date.now() } }));
+            if (touch) window.dispatchEvent(new CustomEvent('wordlist:changed', { detail: { listId: changedList?.id || state.selected, updatedAt: Date.now() } }));
             return saveQueue;
         }
         async function load() {
@@ -1022,18 +1028,26 @@
                 return;
             }
             for (const { list, entry, name } of matches) {
-                const button = document.createElement('button');
-                button.type = 'button';
-                button.setAttribute('role', 'listitem');
-                button.setAttribute('aria-label', `跳转到 ${list.name} 中的 ${name}，${entry.word}`);
+                const item = document.createElement('div');
+                item.className = 'bookmark-result'; item.setAttribute('role', 'listitem');
+                const jump = document.createElement('button');
+                jump.type = 'button'; jump.className = 'bookmark-jump';
+                jump.setAttribute('aria-label', `跳转到 ${list.name} 中的 ${name}，${entry.word}`);
                 const icon = document.createElement('span');
                 icon.className = 'bookmark-result-icon'; icon.textContent = '🔖'; icon.setAttribute('aria-hidden', 'true');
                 const copy = document.createElement('span');
                 const title = document.createElement('strong'); title.textContent = name;
                 const detail = document.createElement('small'); detail.textContent = `${list.name} · ${entry.word}`;
-                copy.append(title, detail); button.append(icon, copy);
-                button.addEventListener('click', () => void jumpToBookmark(list.id, entry.id));
-                results.append(button);
+                copy.append(title, detail); jump.append(icon, copy);
+                jump.addEventListener('click', () => void jumpToBookmark(list.id, entry.id));
+                const actions = document.createElement('span'); actions.className = 'bookmark-actions';
+                const edit = document.createElement('button'); edit.type = 'button'; edit.textContent = '编辑';
+                edit.setAttribute('aria-label', `编辑书签 ${name}`);
+                edit.addEventListener('click', () => openBookmarkDialogFor(list.id, entry.id));
+                const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'bookmark-delete';
+                remove.textContent = '删除'; remove.setAttribute('aria-label', `删除书签 ${name}`);
+                remove.addEventListener('click', () => removeBookmarkFor(list.id, entry.id, true));
+                actions.append(edit, remove); item.append(jump, actions); results.append(item);
             }
         }
         async function jumpToBookmark(listId, entryId) {
@@ -1333,9 +1347,11 @@
                 }
                 fragment.append(entryNode(entry, index, saved));
                 if (bookmarkName(entry)) {
-                    const divider = document.createElement('div');
-                    divider.className = 'bookmark-divider';
-                    divider.setAttribute('aria-label', `书签：${bookmarkName(entry)}`);
+                    const divider = document.createElement('button');
+                    divider.type = 'button'; divider.className = 'bookmark-divider';
+                    divider.setAttribute('aria-label', `编辑书签：${bookmarkName(entry)}`);
+                    divider.title = '点击编辑书签';
+                    divider.addEventListener('click', () => openBookmarkDialogFor(state.selected, entry.id));
                     const label = document.createElement('span');
                     label.className = 'bookmark-divider-label';
                     const icon = document.createElement('span'); icon.textContent = '🔖'; icon.setAttribute('aria-hidden', 'true');
@@ -1620,11 +1636,11 @@
             closeMenu(); render();
         }
 
-        function openBookmarkDialog() {
-            const list = currentList();
-            const entry = list?.entries[state.menuIndex];
-            if (!entry) return;
-            state.bookmarkTarget = { listId: list.id, entryId: entry.id };
+        function openBookmarkDialogFor(listId, entryId) {
+            const list = state.lists.find(item => item.id === listId);
+            const entry = list?.entries.find(item => item.id === entryId);
+            if (!entry) { notify('书签对应的词条已不存在'); return; }
+            state.bookmarkTarget = { listId, entryId };
             $('bookmarkDialogTitle').textContent = bookmarkName(entry) ? '编辑书签' : '添加书签';
             $('bookmarkName').value = bookmarkName(entry);
             closeMenu();
@@ -1632,30 +1648,45 @@
             $('bookmarkName').focus();
             $('bookmarkName').select();
         }
+        function openBookmarkDialog() {
+            const entry = currentList()?.entries[state.menuIndex];
+            if (entry) openBookmarkDialogFor(state.selected, entry.id);
+        }
         function saveBookmark(event) {
             event.preventDefault();
             const target = state.bookmarkTarget;
             const list = state.lists.find(item => item.id === target?.listId);
-            const entry = list?.entries.find(item => item.id === target.entryId);
+            const entry = list?.entries.find(item => item.id === target?.entryId);
             const name = $('bookmarkName').value.trim().slice(0, 60);
-            if (!entry || !name) { notify('请输入书签名称'); return; }
+            if (!entry) { $('bookmarkDialog').close(); notify('书签对应的词条已不存在'); return; }
+            if (!name) { notify('请输入书签名称'); return; }
+            const wasExisting = Boolean(bookmarkName(entry));
             const now = Math.max(Date.now(), (entry.bookmark?.updatedAt || 0) + 1, (entry.updatedAt || 0) + 1);
             entry.bookmark = { name, updatedAt: now };
             entry.updatedAt = now;
-            save(); render();
+            save(true, list);
+            if (state.selected === list.id) render();
             if (!$('bookmarkPopover').hidden) renderBookmarkResults();
             $('bookmarkDialog').close(); state.bookmarkTarget = null;
-            notify(`已在 ${entry.word} 后添加书签“${name}”`);
+            notify(wasExisting ? `已更新书签“${name}”` : `已在 ${entry.word} 后添加书签“${name}”`);
         }
-        function removeBookmark() {
-            const entry = currentList()?.entries[state.menuIndex];
-            if (!entry || !bookmarkName(entry)) return;
+        function removeBookmarkFor(listId, entryId, askConfirmation = false) {
+            const list = state.lists.find(item => item.id === listId);
+            const entry = list?.entries.find(item => item.id === entryId);
+            const name = bookmarkName(entry);
+            if (!name) { notify('书签已不存在'); return; }
+            if (askConfirmation && !confirm(`删除书签“${name}”？对应词条会保留。`)) return;
             const now = Math.max(Date.now(), (entry.bookmark?.updatedAt || 0) + 1, (entry.updatedAt || 0) + 1);
             entry.bookmark = { name: '', updatedAt: now };
             entry.updatedAt = now;
-            save(); closeMenu(); render();
+            save(true, list); closeMenu();
+            if (state.selected === listId) render();
             if (!$('bookmarkPopover').hidden) renderBookmarkResults();
-            notify(`已移除 ${entry.word} 后的书签`);
+            notify(`已删除书签“${name}”`);
+        }
+        function removeBookmark() {
+            const entry = currentList()?.entries[state.menuIndex];
+            if (entry) removeBookmarkFor(state.selected, entry.id);
         }
 
         function deleteEntry() {
