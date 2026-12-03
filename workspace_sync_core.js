@@ -123,7 +123,9 @@
                 : newer(prior, incoming, 'updatedAt');
             const viewedRecords = special ? active : [prior, incoming];
             const viewedAt = Math.max(0, ...viewedRecords.map(record => timestamp(record.viewedAt)));
+            const bookmark = newer(prior.bookmark, incoming.bookmark, 'updatedAt');
             const merged = { ...winner, ...(viewedAt ? { viewedAt } : {}),
+                ...(bookmark ? { bookmark } : {}),
                 deletedAt: special && active.length ? 0 : latestDeletion };
             if (special && !merged.deletedAt) {
                 const sources = new Map();

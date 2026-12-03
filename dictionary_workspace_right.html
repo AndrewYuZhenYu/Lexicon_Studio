@@ -2039,6 +2039,8 @@
                     导出词条
                 </button>
                 <button class="btn-secondary" id="exportCloudDictionaryBtn" type="button" onclick="exportCloudDictionary()">导出云端词典</button>
+                <button class="btn-secondary" id="importCloudDictionaryBtn" type="button" onclick="document.getElementById('importCloudDictionaryFile').click()">上传词典</button>
+                <input id="importCloudDictionaryFile" type="file" accept=".json,application/json" hidden onchange="importCloudDictionary(event)">
                 <button class="btn-secondary" onclick="clearAllVocab()">
                     清空本机缓存
                 </button>
@@ -3852,6 +3854,58 @@
         }
     }
 
+    async function importCloudDictionary(event) {
+        const input = event.target;
+        const file = input.files?.[0];
+        input.value = '';
+        if (!file) return;
+        const button = document.getElementById('importCloudDictionaryBtn');
+        const status = document.getElementById('dictionaryExportStatus');
+        const report = (text, error = false) => {
+            status.hidden = false;
+            status.textContent = text;
+            status.classList.toggle('error', error);
+        };
+        if (!window.lexiconCloud?.importDictionary) {
+            report('云同步尚未连接，请稍后重试', true);
+            return;
+        }
+        button.disabled = true;
+        try {
+            report('正在检查词典文件…');
+            const data = JSON.parse(await file.text());
+            const result = await window.lexiconCloud.importDictionary(data,
+                (done, total) => report(`正在上传云端词典：${done}/${total} 项变更…`),
+                (incoming, existing) => confirm(`将用文件中的 ${incoming} 个单词覆盖当前账号的云端词典，并删除文件中没有的云端词条（现有 ${existing} 条）。收藏、历史和词表不受影响。确定继续吗？`));
+            if (result.cancelled) { report('已取消上传'); return; }
+            clearCloudDictionaryCache();
+            refreshVocabGrid();
+            report(`上传完成：云端词典现有 ${result.count} 个单词，删除 ${result.removed} 条旧记录`);
+        } catch (error) {
+            // A failed batch may already have changed cloud data; discard stale local copies.
+            if (error.started) { clearCloudDictionaryCache(); refreshVocabGrid(); }
+            report(`上传失败：${error.message}${error.started ? '；部分词条可能已更新，请检查云端后重试' : ''}`, true);
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+    function clearCloudDictionaryCache() {
+        for (const word of getAllCachedWords()) {
+            if (isCloudDictionaryWord(word)) deleteCachedRecord(word);
+        }
+        navStack = navStack.filter(entry => !isCloudDictionaryWord(entry.word));
+        navIndex = Math.min(navIndex, navStack.length - 1);
+        saveNavStack();
+        updateNavButtons();
+        if (isCloudDictionaryWord(currentResultWord)) {
+            cancelActiveRequest();
+            currentResultWord = '';
+            document.getElementById('result').style.display = 'none';
+            document.getElementById('resultContent').replaceChildren();
+        }
+    }
+
     // ======== Escape 关闭弹窗 ========
     function initModalEscape() {
         document.addEventListener('keydown', (e) => {
@@ -4900,7 +4954,7 @@
 <script type="module">
     import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
     import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-    import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, addDoc, deleteDoc, getDoc, getDocFromCache, getDocFromServer, getDocs, getDocsFromServer, query, orderBy, documentId, startAfter, limit, onSnapshot } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+    import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, addDoc, deleteDoc, getDoc, getDocFromCache, getDocFromServer, getDocs, getDocsFromServer, query, orderBy, documentId, startAfter, limit, onSnapshot, writeBatch } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 
     const firebaseConfig = {
         apiKey: 'AIzaSyCwnIOgEkgavgJ8QYuZB2gzoRwtqEzK2TU',
@@ -4925,6 +4979,7 @@
     let pending = [];
     let inFlight = 0;
     let exportingDictionary = false;
+    let importingDictionary = false;
     let finishFirstAuth;
     const firstAuth = new Promise(resolve => { finishFirstAuth = resolve; });
     const migrationKey = uid => `lexicon_cloud_migrated_v1_${uid}`;
@@ -4948,7 +5003,7 @@
 
     async function write(action, uid = activeUser?.uid, allowBeforeReady = false) {
         if (!uid || activeUser?.uid !== uid) return;
-        if (!ready && !allowBeforeReady) { pending.push({ action, uid }); return; }
+        if (importingDictionary || (!ready && !allowBeforeReady)) { pending.push({ action, uid }); return; }
         inFlight++;
         try {
             await action(uid);
@@ -5025,7 +5080,7 @@
             const uid = activeUser?.uid;
             if (!uid) throw new Error('请先登录同步账号');
             if (!ready || inFlight || pending.length) throw new Error('仍有记录待同步，请联网并稍后导出');
-            if (exportingDictionary) throw new Error('词典正在导出中');
+            if (exportingDictionary || importingDictionary) throw new Error('词典正在导入或导出中');
             exportingDictionary = true;
             const fileName = `Lexicon_Dictionary_${new Date().toISOString().slice(0, 10)}.json`;
             let writer = null;
@@ -5099,6 +5154,75 @@
                 throw error;
             } finally {
                 exportingDictionary = false;
+            }
+        },
+        async importDictionary(data, onProgress, confirmReplace) {
+            const uid = activeUser?.uid;
+            if (!uid) throw new Error('请先登录同步账号');
+            if (!ready || inFlight || pending.length) throw new Error('仍有记录待同步，请联网并稍后上传');
+            if (exportingDictionary || importingDictionary) throw new Error('词典正在导入或导出中');
+            if (!data || data.format !== 'lexicon-dictionary' || data.schemaVersion !== 1 ||
+                !Array.isArray(data.entries) || data.count !== data.entries.length) {
+                throw new Error('文件不是本站导出的词典 JSON，或文件内容不完整');
+            }
+            const entries = new Map();
+            for (const item of data.entries) {
+                const word = item?.word;
+                const record = item?.record;
+                if (typeof word !== 'string' || !/^[a-z]+$/i.test(word) ||
+                    !record || typeof record !== 'object' || Array.isArray(record) ||
+                    typeof record.content !== 'string' || !record.content.trim() ||
+                    !Number.isFinite(item.updatedAt) || item.updatedAt < 0) {
+                    throw new Error(`第 ${entries.size + 1} 条词条格式无效，未修改云端`);
+                }
+                const normalized = word.toLowerCase();
+                if (entries.has(normalized)) throw new Error(`文件中有重复单词 ${word}，未修改云端`);
+                if (new TextEncoder().encode(JSON.stringify({ word: normalized, record, deleted: false,
+                    updatedAt: item.updatedAt })).length > 900000) {
+                    throw new Error(`${word} 的解析过大，未修改云端`);
+                }
+                entries.set(normalized, { word: normalized, record, deleted: false, updatedAt: item.updatedAt });
+            }
+            importingDictionary = true;
+            let started = false;
+            try {
+                const existing = [];
+                let cursor = null;
+                while (true) {
+                    if (activeUser?.uid !== uid) throw new Error('账号已切换，上传已停止');
+                    const constraints = [orderBy(documentId()), limit(150)];
+                    if (cursor) constraints.splice(1, 0, startAfter(cursor));
+                    const snapshot = await getDocsFromServer(query(path(uid, 'queries'), ...constraints));
+                    if (activeUser?.uid !== uid) throw new Error('账号已切换，上传已停止');
+                    existing.push(...snapshot.docs);
+                    if (snapshot.docs.length < 150) break;
+                    cursor = snapshot.docs[snapshot.docs.length - 1];
+                }
+                const existingWords = existing.filter(item => !item.data().deleted && /^[a-z]+$/i.test(item.data().word || '')).length;
+                if (!confirmReplace?.(entries.size, existingWords)) return { cancelled: true };
+                const changes = [];
+                for (const [word, value] of entries) changes.push({ ref: doc(path(uid, 'queries'), recordId(word)), value });
+                const keptIds = new Set(changes.map(item => item.ref.id));
+                const removed = existing.filter(item => /^[a-z]+$/i.test(item.data().word || '') && !keptIds.has(item.id));
+                for (const item of removed) changes.push({ ref: item.ref });
+                for (let offset = 0; offset < changes.length; offset += 400) {
+                    if (activeUser?.uid !== uid) throw new Error('账号已切换，上传已停止');
+                    const batch = writeBatch(db);
+                    for (const change of changes.slice(offset, offset + 400)) {
+                        if (change.value) batch.set(change.ref, change.value);
+                        else batch.delete(change.ref);
+                    }
+                    started = true;
+                    await batch.commit();
+                    onProgress?.(Math.min(offset + 400, changes.length), changes.length);
+                }
+                return { count: entries.size, removed: removed.length };
+            } catch (error) {
+                if (started) error.started = true;
+                throw error;
+            } finally {
+                importingDictionary = false;
+                if (ready && pending.length) void flushPending();
             }
         },
         saveQuery(word, record) {

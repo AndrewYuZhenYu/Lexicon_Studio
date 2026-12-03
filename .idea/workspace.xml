@@ -4,23 +4,8 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="fff9b33d-ce34-45bb-9617-5f2615c8ee33" name="更改" comment="修复bug">
-      <change beforePath="$PROJECT_DIR$/.gitignore" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/.gitignore" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/Lexicon_Studio.iml" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/modules.xml" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/vcs.xml" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/assets/huanyu-wentong-mark-transparent.png" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/assets/huanyu-wentong-wordmark-classic.png" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/assets/huanyu-wentong-wordmark-transparent.png" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/dictionary_v10.5.html" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/dictionary_v11.html" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/dictionary_workspace.html" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/dictionary_workspace_right.html" beforeDir="false" afterPath="$PROJECT_DIR$/dictionary_workspace_right.html" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/index.html" beforeDir="false" afterPath="$PROJECT_DIR$/index.html" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/workspace_bridge.js" beforeDir="false" afterPath="$PROJECT_DIR$/workspace_bridge.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/workspace_cloud.js" beforeDir="false" afterPath="$PROJECT_DIR$/workspace_cloud.js" afterDir="false" />
+    <list default="true" id="fff9b33d-ce34-45bb-9617-5f2615c8ee33" name="更改" comment="修复bug并且优化项目结构">
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -104,7 +89,7 @@
       <workItem from="1796180047957" duration="2413000" />
       <workItem from="1796202695986" duration="645000" />
       <workItem from="1796204451598" duration="2616000" />
-      <workItem from="1796208991523" duration="1047000" />
+      <workItem from="1796208991523" duration="2275000" />
     </task>
     <task id="LOCAL-00001" summary="10.1版本更新，添加粘贴板选项">
       <option name="closed" value="true" />
@@ -226,7 +211,15 @@
       <option name="project" value="LOCAL" />
       <updated>1796202704862</updated>
     </task>
-    <option name="localTasksCounter" value="16" />
+    <task id="LOCAL-00016" summary="修复bug并且优化项目结构">
+      <option name="closed" value="true" />
+      <created>1796211162970</created>
+      <option name="number" value="00016" />
+      <option name="presentableId" value="LOCAL-00016" />
+      <option name="project" value="LOCAL" />
+      <updated>1796211162970</updated>
+    </task>
+    <option name="localTasksCounter" value="17" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -251,7 +244,8 @@
     <MESSAGE value="Merge remote-tracking branch 'origin/main'" />
     <MESSAGE value="daily update" />
     <MESSAGE value="修复bug" />
-    <option name="LAST_COMMIT_MESSAGE" value="修复bug" />
+    <MESSAGE value="修复bug并且优化项目结构" />
+    <option name="LAST_COMMIT_MESSAGE" value="修复bug并且优化项目结构" />
     <option name="NON_MODAL_COMMIT_POSTPONE_SLOW_CHECKS" value="false" />
   </component>
 </project>
