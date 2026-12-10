@@ -76,7 +76,7 @@
         if (event.target.closest?.('#searchBtn, #pasteSearchBtn, .history-item, .clickable-word')) reply('independent-query');
     }, true);
     document.addEventListener?.('keydown', event => {
-        if (event.key === 'Enter' && event.target.id === 'wordInput') reply('independent-query');
+        if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.target.id === 'wordInput') reply('independent-query');
     }, true);
     function sendUiState() {
         reply('ui-state', {

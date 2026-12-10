@@ -1634,12 +1634,12 @@
         .search-intro > p { color: var(--text-muted); margin: 0 0 3px; font-size: 16px; font-weight: 500; }
         .input-group { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: end; gap: 10px; margin: 0; }
         .input-label { grid-column: 1 / -1; font-size: 15px; font-weight: 600; color: var(--text-muted); min-width: 0; margin-bottom: -4px; }
-        .search-field { display: flex; align-items: center; min-width: 0; border: 1.5px solid var(--border-color); background: var(--input-bg); border-radius: 15px; transition: border-color var(--motion-base), box-shadow var(--motion-base); }
+        .search-field { display: flex; align-items: flex-start; min-width: 0; border: 1.5px solid var(--border-color); background: var(--input-bg); border-radius: 15px; transition: border-color var(--motion-base), box-shadow var(--motion-base); }
         .search-field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
-        .search-field-icon { color: var(--text-muted); padding-left: 16px; font-size: 25px; line-height: 1; }
-        .search-field input[type="text"] { width: 100%; min-width: 0; height: 56px; border: 0; background: transparent; box-shadow: none; font: 600 17px/1.35 var(--ui-font); padding: 13px 16px 13px 10px; color: var(--text-main); }
-        .search-field input[type="text"]:focus { border: 0; box-shadow: none; transform: none; }
-        .search-field input::placeholder { color: #687791; font-weight: 500; }
+        .search-field-icon { color: var(--text-muted); padding: 15px 0 0 16px; font-size: 25px; line-height: 1; }
+        .search-field textarea { width: 100%; min-width: 0; min-height: 56px; max-height: 240px; overflow-y: auto; resize: vertical; border: 0; outline: 0; background: transparent; box-shadow: none; font: 600 17px/1.35 var(--ui-font); padding: 15px 16px 13px 10px; color: var(--text-main); }
+        .search-field textarea:focus { border: 0; box-shadow: none; transform: none; }
+        .search-field textarea::placeholder { color: #687791; font-weight: 500; }
         button.action-btn { min-height: 58px; padding: 0 23px; border-radius: 15px; background: #2f64dc; box-shadow: 0 9px 18px rgba(39, 95, 216, .21); font-family: var(--ui-font); font-size: 16px; font-weight: 700; }
         button.action-btn:hover { background: #2857c7; box-shadow: 0 13px 25px rgba(39, 95, 216, .24); filter: none; }
         button.action-btn span { margin-left: 12px; font-size: 18px; font-weight: 400; }
@@ -1951,7 +1951,7 @@
             <label class="input-label" for="wordInput">查询内容</label>
             <div class="search-field">
                 <span class="search-field-icon" aria-hidden="true">⌕</span>
-                <input type="text" id="wordInput" placeholder="试试 serendipity，或输入一句中文..." maxlength="200" onkeydown="handleKeyDown(event)" autocomplete="off">
+                <textarea id="wordInput" rows="1" placeholder="试试 serendipity，或粘贴一段文字..." oninput="resizeQueryInput(this)" onkeydown="handleKeyDown(event)" autocomplete="off"></textarea>
             </div>
             <button class="paste-search-btn" id="pasteSearchBtn" type="button" onclick="pasteAndSearch()" aria-label="粘贴剪贴板内容并查询" title="粘贴剪贴板内容并查询">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4.5V3.4c0-.8.7-1.4 1.5-1.4h3c.8 0 1.5.6 1.5 1.4v1.1M9 10h6m-6 4h6"/></svg>
@@ -1960,7 +1960,7 @@
             <button class="action-btn" id="searchBtn" onclick="manualSearch()">生成解析 <span aria-hidden="true">↗</span></button>
             <button class="btn-secondary" id="directGenerateBtn" type="button" onclick="analyzeWord(0, { skipCloud: true })" hidden>直接生成</button>
         </div>
-        <div class="search-footer"><span>支持英文词汇、短语与中文表达</span><span>按 Enter 快速查询</span></div>
+        <div class="search-footer"><span>支持英文词汇、段落与中文表达</span><span>按 Enter 查询，Shift + Enter 换行</span></div>
         <div class="api-settings">
             <div class="api-toggle-bar" onclick="toggleApiSection()" role="button" tabindex="0" aria-expanded="false">
                 <span class="api-toggle-arrow" id="apiArrow">▶</span> 连接 DeepSeek <span class="api-toggle-hint">配置 API 密钥</span>
@@ -2103,7 +2103,6 @@
     const PROMPT_VERSION = 2;
     const SINGLE_WORD_PROMPT_VERSION = 5;
     const READING_SCALES = [90, 100, 110, 120, 130];
-    const MAX_INPUT_LENGTH = 200;  // 支持短语和短句
     const MAX_HISTORY_SIZE = 50;
     const MAX_CACHE_SIZE = 200;
     const cloudBoot = typeof indexedDB === 'undefined' ? null :
@@ -2434,10 +2433,15 @@
     }
 
     function handleKeyDown(e) {
-        if (e.key === 'Enter') {
+        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
             e.preventDefault();
             manualSearch();
         }
+    }
+
+    function resizeQueryInput(input = document.getElementById('wordInput')) {
+        input.style.height = 'auto';
+        input.style.height = `${Math.min(input.scrollHeight, 240)}px`;
     }
 
     function showStatus(text, type) {
@@ -2471,22 +2475,11 @@
     }
 
     function validateInput(input) {
-        // 检测输入类型
-        const isChinese = hasChinese(input);
-
-        if (isChinese) {
-            // 中文输入：保留中文字符、中文标点、英文字母、数字、空格
-            const cleaned = input.replace(/[^一-鿿㐀-䶿豈-﫿　-〿＀-￯a-zA-Z0-9\s\-']/g, '').trim();
-            if (!/[一-鿿㐀-䶿豈-﫿a-zA-Z]/.test(cleaned)) return { valid: false, error: '请输入包含文字的中文内容' };
-            if (cleaned.length > MAX_INPUT_LENGTH) return { valid: false, error: `输入内容不能超过 ${MAX_INPUT_LENGTH} 个字符` };
-            return { valid: true, cleaned, isChinese: true };
-        }
-
-        // 英文输入：允许字母、连字符、撇号、空格（支持单词、短语、短句）
-        const cleaned = input.replace(/[^a-zA-Z\-'\s]/g, '').trim();
-        if (!/[a-zA-Z]/.test(cleaned)) return { valid: false, error: '请输入包含字母的英语内容' };
-        if (cleaned.length > MAX_INPUT_LENGTH) return { valid: false, error: `输入内容不能超过 ${MAX_INPUT_LENGTH} 个字符` };
-        return { valid: true, cleaned, isChinese: false };
+        const cleaned = input.trim();
+        const isChinese = hasChinese(cleaned);
+        if (!/[a-zA-Z一-鿿㐀-䶿豈-﫿]/.test(cleaned))
+            return { valid: false, error: '请输入包含中文或英文字母的内容' };
+        return { valid: true, cleaned, isChinese };
     }
 
     // 旧版缓存是 HTML：只重建阅读所需标签，不复制来源中的事件、URL 或任意属性。
@@ -2848,7 +2841,7 @@
     }
 
     function isSingleEnglishWord(word) {
-        return !hasChinese(word) && !/\s/.test(word);
+        return /^[a-z]+(?:[-'][a-z]+)*$/i.test(word);
     }
     function isCloudDictionaryWord(word) {
         return /^[a-z]+$/i.test(word);
@@ -2994,8 +2987,10 @@
     }
 
     function saveNavStack() {
-        localStorage.setItem(STORAGE_KEYS.NAV_STACK, JSON.stringify(navStack.map(e => e.word)));
-        localStorage.setItem(STORAGE_KEYS.NAV_INDEX, String(navIndex));
+        try {
+            localStorage.setItem(STORAGE_KEYS.NAV_STACK, JSON.stringify(navStack.map(e => e.word)));
+            localStorage.setItem(STORAGE_KEYS.NAV_INDEX, String(navIndex));
+        } catch { /* 存储空间不足时仍允许当前页面继续查询和导航 */ }
     }
 
     function pushNavState(word, html) {
@@ -3204,11 +3199,12 @@
     }
 
     function saveHistory() {
-        localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(searchHistory));
+        try { localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(searchHistory)); }
+        catch { /* 存储空间不足时仍保留当前页面的历史 */ }
     }
 
     function addHistory(word, record, { saveCloud = true } = {}) {
-        word = word.toLowerCase().trim();
+        word = word.trim();
         if (!word) return false;
 
         let cacheSaved = true;
@@ -3468,7 +3464,7 @@
         const selectedText = (selection && selection.toString() || '').trim();
 
         // 必须在结果区内有选中内容
-        if (!selectedText || selectedText.length < 2 || selectedText.length > 200) {
+        if (!selectedText || selectedText.length < 2) {
             hideContextMenu();
             return;
         }
@@ -3482,11 +3478,7 @@
             }
         }
 
-        // 清理选中文本：提取英文部分（允许字母、连字符、撇号、空格）
-        const cleaned = selectedText
-            .replace(/[^a-zA-Z\-'\s]/g, ' ')
-            .replace(/\s+/g, ' ')
-            .trim();
+        const cleaned = validateInput(selectedText).cleaned;
 
         if (!cleaned || cleaned.length < 2) {
             hideContextMenu();
@@ -3574,7 +3566,7 @@
                 ? Object.assign(Object.create(null), stored) : Object.create(null);
         } catch { favoriteEntries = Object.create(null); }
         for (const [word, entry] of Object.entries(favoriteEntries)) {
-            if (!word || word.length > MAX_INPUT_LENGTH || !entry || typeof entry !== 'object') {
+            if (!word || !entry || typeof entry !== 'object') {
                 delete favoriteEntries[word];
                 continue;
             }
@@ -3948,8 +3940,9 @@
             shakeElement(document.getElementById('wordInput'));
             return;
         }
-        const word = validation.isChinese ? validation.cleaned : validation.cleaned.toLowerCase();
+        const word = isSingleEnglishWord(validation.cleaned) ? validation.cleaned.toLowerCase() : validation.cleaned;
         document.getElementById('wordInput').value = word;
+        resizeQueryInput();
         currentResultWord = '';
         updateFavoriteButton(); updateRegenerateButton();
 
@@ -4372,7 +4365,7 @@
         }
 
         // ====== 英语短语/句子查询模板 ======
-        if (userInput.includes(' ')) {
+        if (!isSingleEnglishWord(userInput)) {
             return `你是一个专业的英语语言解析专家。用户查询的是短语或短句，请严格按以下模板输出解析。
 
 【强指令要求】：
