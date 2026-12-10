@@ -2253,7 +2253,7 @@
         $('sortSelect').value = state.sort;
         $('addForm').inert = true;
         refreshPicker(); render(); installEvents(); observeWordColumns();
-        $('dictionaryFrame').src = 'dictionary_workspace_right.html?v=19';
+        $('dictionaryFrame').src = 'dictionary_workspace_right.html?v=20';
         window.dispatchEvent(new Event('wordlist:ready'));
         }
         initialize().catch(error => notify(`词表初始化失败：${error.message}`));
