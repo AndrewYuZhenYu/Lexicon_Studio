@@ -288,8 +288,10 @@
 
     function exportRows(entries, favorites = {}, options = {}) {
         const history = !!options.includeVocabularyHistory;
+        const favoriteTime = !!options.includeFavoriteTime;
         const headings = ['单词', '释义/备注', '分组', '已标记', '已收藏'];
         if (history) headings.push('首次加入时间', '来源词表');
+        if (favoriteTime) headings.push('收藏时间');
         const recordedAt = value => Number.isFinite(value) && value > 0
             ? new Date(value).toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
         return [headings, ...entries.map(entry => {
@@ -297,6 +299,7 @@
                 Object.prototype.hasOwnProperty.call(favorites, entry.word.toLocaleLowerCase()) ? '是' : '否'];
             if (history) row.push(recordedAt(entry.savedAt || entry.createdAt),
                 (Array.isArray(entry.sources) ? entry.sources : []).map(source => source?.listName || '').filter(Boolean).join('、'));
+            if (favoriteTime) row.push(recordedAt(entry.savedAt));
             return row;
         })];
     }

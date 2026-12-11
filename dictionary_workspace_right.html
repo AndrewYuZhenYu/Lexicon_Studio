@@ -1735,6 +1735,7 @@
         .vocab-card { flex-direction: column; align-items: stretch; gap: 9px; min-width: 0; cursor: default; }
         .vocab-card .word-text { width: 100%; padding: 4px 0; border: 0; background: transparent; color: var(--text-main); font: 700 18px/1.4 var(--ui-font); overflow-wrap: anywhere; cursor: pointer; }
         .vocab-card .word-text:hover { color: var(--accent); }
+        .vocab-saved-at { color: var(--text-muted); font: 500 11px/1.4 var(--ui-font); }
         .vocab-card-actions, .review-actions { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
         .vocab-card-actions button, .review-actions button { min-height: 36px; padding: 5px 10px; border: 1px solid var(--border-color); border-radius: 9px; background: var(--card-bg); color: var(--text-muted); font: 600 13px/1.2 var(--ui-font); cursor: pointer; }
         .vocab-card-actions .favorite-toggle { font-size: 19px; line-height: 1; color: var(--accent); }
@@ -3863,7 +3864,7 @@
                 continue;
             }
             favoriteEntries[word] = {
-                added_at: Number.isFinite(entry.added_at) ? entry.added_at : Date.now(),
+                added_at: Number.isFinite(entry.added_at) ? entry.added_at : 0,
                 due_at: Number.isFinite(entry.due_at) ? entry.due_at : Date.now(),
                 level: Number.isInteger(entry.level) ? Math.max(0, Math.min(5, entry.level)) : 0
             };
@@ -4031,6 +4032,13 @@
                 analyzeWord();
             };
             card.appendChild(wordButton);
+            if (hasFavorite(word)) {
+                const savedAt = document.createElement('small');
+                savedAt.className = 'vocab-saved-at';
+                savedAt.textContent = `收藏时间：${favoriteEntries[word]?.added_at
+                    ? new Date(favoriteEntries[word].added_at).toLocaleString('zh-CN') : '未记录'}`;
+                card.appendChild(savedAt);
+            }
             const actions = document.createElement('div');
             actions.className = 'vocab-card-actions';
             const favoriteButton = document.createElement('button');
@@ -5877,7 +5885,7 @@ JSON 字段：
         }
     });
 </script>
-<script src="workspace_bridge.js?v=16"></script>
+<script src="workspace_bridge.js?v=17"></script>
 <script src="workspace_right_enhancements.js?v=12"></script>
 </body>
 </html>

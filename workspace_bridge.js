@@ -91,7 +91,8 @@
     if (typeof originalToggleFavorite === 'function') {
         window.toggleFavoriteWord = function (word) {
             const result = originalToggleFavorite(word);
-            reply('favorite-state', { word, saved: hasFavorite(word) });
+            reply('favorite-state', { word, saved: hasFavorite(word),
+                addedAt: typeof favoriteEntries === 'undefined' ? 0 : favoriteEntries[word]?.added_at || 0 });
             return result;
         };
     }
@@ -128,6 +129,11 @@
                 window.toggleTheme();
                 sendUiState();
             } else if (message.type === 'get-favorites') {
+                if (message.all) {
+                    reply('favorites-snapshot', { entries: Object.entries(typeof favoriteEntries === 'undefined' ? {} : favoriteEntries)
+                        .map(([word, entry]) => [word, Number.isFinite(entry?.added_at) ? entry.added_at : 0]) });
+                    return;
+                }
                 const words = Array.isArray(message.words) ? message.words.slice(0, 5000) : [];
                 reply('favorites', { entries: words.filter(word => typeof word === 'string')
                     .map(word => [word, hasFavorite(word)]) });

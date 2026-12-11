@@ -276,6 +276,10 @@
         .list-quick-button.special { border-color: #bcd0ff; background: var(--blue-soft); color: var(--blue); font-weight: 750; }
         .special-list-shortcut { display: flex; align-items: center; gap: 10px; width: 100%; padding: 11px 12px; border: 1px solid #bfd1ff; border-radius: 12px; background: linear-gradient(115deg, #edf3ff, #f7f9ff); color: var(--ink); text-align: left; transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease; }
         .special-list-shortcut:hover { transform: translateY(-2px); border-color: var(--blue); box-shadow: 0 8px 18px #3469e91c; }
+        .special-list-shortcut + .special-list-shortcut { margin-top: 8px; }
+        .special-list-shortcut.favorite-list-shortcut { border-color: #f1d9aa; background: linear-gradient(115deg, #fff8e9, #fffdf8); }
+        .favorite-list-shortcut .special-list-symbol { background: #c98a24; }
+        :root[data-theme="dark"] .special-list-shortcut.favorite-list-shortcut { border-color: #806239; background: linear-gradient(115deg, #393124, #251f1a); }
         .special-list-shortcut[aria-current="true"] { border-color: var(--blue); box-shadow: inset 0 0 0 1px var(--blue); }
         .special-list-symbol { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 10px; background: var(--blue); color: white; font-size: 21px; }
         .special-list-copy { display: flex; flex: 1; flex-direction: column; min-width: 0; gap: 2px; }
@@ -517,6 +521,11 @@
                             <span class="special-list-copy"><strong id="specialListName">生词表</strong><small id="specialListCount">专属词表 · 0 个生词</small></span>
                             <span class="special-list-arrow" aria-hidden="true">↗</span>
                         </button>
+                        <button class="special-list-shortcut favorite-list-shortcut" id="favoriteListShortcut" type="button" aria-label="打开收藏词表">
+                            <span class="special-list-symbol" aria-hidden="true">★</span>
+                            <span class="special-list-copy"><strong>收藏词表</strong><small id="favoriteListCount">固定词表 · 0 个收藏</small></span>
+                            <span class="special-list-arrow" aria-hidden="true">↗</span>
+                        </button>
                         <label for="listSelect">切换词表</label>
                         <select id="listSelect" aria-label="选择单词表"><option value="">尚未导入单词表</option></select>
                         <div class="list-popover-actions">
@@ -624,7 +633,7 @@
     </dialog>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <script src="vendor/fflate.min.js"></script>
-    <script src="wordlist.js"></script>
+    <script src="wordlist.js?v=2"></script>
     <script src="workspace_sync_core.js"></script>
     <script>
     (() => {
@@ -641,6 +650,7 @@
         const FILE_FAVORITES_KEY = 'dictionary_workspace_file_favorites_v1';
         const BROWSE_DWELL_MS = 3000;
         const VOCAB_LIST_ID = WorkspaceSyncCore.VOCAB_LIST_ID;
+        const FAVORITE_LIST_ID = 'workspace-favorites-v1';
         const CHANNEL = 'dictionary-workspace-v1';
         const fileMode = location.protocol === 'file:';
         const $ = id => document.getElementById(id);
@@ -768,6 +778,42 @@
         }
         function vocabularyList() { return state.lists.find(list => list.id === VOCAB_LIST_ID); }
         function isVocabularyList(list) { return list?.id === VOCAB_LIST_ID; }
+        function favoriteList() { return state.lists.find(list => list.id === FAVORITE_LIST_ID); }
+        function isFavoriteList(list) { return list?.id === FAVORITE_LIST_ID; }
+        function isFixedList(list) { return isVocabularyList(list) || isFavoriteList(list); }
+        function ensureFavoriteList() {
+            let list = favoriteList();
+            if (list) { list.name = '收藏词表'; list.kind = 'favorites'; return false; }
+            const now = Date.now();
+            list = { id: FAVORITE_LIST_ID, kind: 'favorites', name: '收藏词表', entries: [],
+                createdAt: now, nameUpdatedAt: 0, updatedAt: now };
+            state.lists.splice(state.lists.some(item => item.id === VOCAB_LIST_ID) ? 1 : 0, 0, list);
+            return true;
+        }
+        function syncFavoriteList(saved = favorites()) {
+            const list = favoriteList();
+            if (!list || !saved || typeof saved !== 'object') return;
+            const previous = new Map(list.entries.map(entry => [favoriteKey(entry.word), entry]));
+            const entries = Object.entries(saved).filter(([word]) => typeof word === 'string' && word.trim())
+                .map(([word, value]) => {
+                    const key = favoriteKey(word);
+                    const old = previous.get(key);
+                    const addedAt = Number(value?.added_at ?? value?.addedAt ?? (typeof value === 'number' ? value : 0));
+                    const savedAt = Number.isFinite(addedAt) && addedAt > 0 ? addedAt : 0;
+                    return old && old.savedAt === savedAt && old.word === word ? old : {
+                        ...(old || {}), id: `favorite-${WorkspaceSyncCore.vocabularyEntryId(key)}`,
+                        word, savedAt, createdAt: old?.createdAt || savedAt || Date.now(),
+                        updatedAt: Math.max(old?.updatedAt || 0, savedAt), note: old?.note || '', group: ''
+                    };
+                }).sort((a, b) => b.savedAt - a.savedAt || a.word.localeCompare(b.word, 'zh'));
+            entries.forEach((entry, index) => { entry.order = index; });
+            if (entries.length === list.entries.length && entries.every((entry, index) =>
+                entry.word === list.entries[index].word && entry.savedAt === list.entries[index].savedAt)) return false;
+            list.entries = entries;
+            list.updatedAt = Date.now();
+            refreshPicker(); render();
+            return true;
+        }
         function ensureVocabularyList() {
             const snapshot = { lists: state.lists, deleted: state.deleted, selected: state.selected };
             const result = WorkspaceSyncCore.ensureVocabularyList(snapshot);
@@ -856,7 +902,9 @@
                     }
                 }
             } catch { notify('已保存的单词表无法读取'); }
-            if (ensureVocabularyList() || migrated) await save(false);
+            const vocabularyAdded = ensureVocabularyList();
+            const favoriteAdded = ensureFavoriteList();
+            if (vocabularyAdded || favoriteAdded || migrated) await save(false);
             const sort = localStorage.getItem(SORT_KEY);
             if (['original', 'reverse', 'az', 'za', 'random'].includes(sort)) state.sort = sort;
             const view = localStorage.getItem(VIEW_KEY);
@@ -864,15 +912,16 @@
             const savedWidth = parseFloat(localStorage.getItem(WIDTH_KEY));
             if (Number.isFinite(savedWidth) && savedWidth > 0 && savedWidth < 100) state.splitPercent = savedWidth;
             state.headerCollapsed = localStorage.getItem(HEADER_KEY) === 'true' ||
-                (localStorage.getItem(HEADER_KEY) === null && state.lists.some(list => !isVocabularyList(list)));
+                (localStorage.getItem(HEADER_KEY) === null && state.lists.some(list => !isFixedList(list)));
             state.controlsCollapsed = localStorage.getItem(CONTROLS_KEY) === 'true' ||
-                (localStorage.getItem(CONTROLS_KEY) === null && state.lists.some(list => !isVocabularyList(list)));
+                (localStorage.getItem(CONTROLS_KEY) === null && state.lists.some(list => !isFixedList(list)));
             state.browseCollapsed = localStorage.getItem(BROWSE_COLLAPSED_KEY) === 'true';
             state.hideNotes = localStorage.getItem(NOTES_KEY) === 'true';
             if (fileMode) {
                 try { state.fileFavorites = JSON.parse(localStorage.getItem(FILE_FAVORITES_KEY) || '{}') || Object.create(null); }
                 catch { state.fileFavorites = Object.create(null); }
             }
+            syncFavoriteList();
         }
         function favorites() {
             if (fileMode) return state.fileFavorites;
@@ -1164,6 +1213,7 @@
             if (!normalized || normalized.length > 200) { notify('请输入不超过 200 字的词条'); return false; }
             const list = ensureList();
             if (isVocabularyList(list)) return addToVocabulary({ word: normalized, note: note.trim().slice(0, 300) });
+            if (isFavoriteList(list)) { notify('请在查词结果或词条菜单中收藏单词'); return false; }
             if (list.entries.some(entry => favoriteKey(entry.word) === favoriteKey(normalized))) {
                 notify('当前词表里已有这个词条'); return false;
             }
@@ -1176,26 +1226,29 @@
             const picker = $('listSelect');
             picker.replaceChildren();
             state.lists.forEach(list => picker.add(new Option(
-                `${isVocabularyList(list) ? '✦ ' : ''}${list.name} · ${list.entries.length}${isVocabularyList(list) ? '（专属）' : ''}`, list.id)));
+                `${isVocabularyList(list) ? '✦ ' : isFavoriteList(list) ? '★ ' : ''}${list.name} · ${list.entries.length}${isFixedList(list) ? '（固定）' : ''}`, list.id)));
             picker.value = state.selected;
             const list = currentList();
-            const special = isVocabularyList(list);
-            $('listQuickToggle').textContent = special ? `✦ ${list.name.length > 8 ? `${list.name.slice(0, 8)}…` : list.name} ▾` : '词表 ▾';
+            const special = isFixedList(list);
+            $('listQuickToggle').textContent = special ? `${isFavoriteList(list) ? '★' : '✦'} ${list.name.length > 8 ? `${list.name.slice(0, 8)}…` : list.name} ▾` : '词表 ▾';
             $('listQuickToggle').classList.toggle('special', special);
-            $('listQuickToggle').title = list ? `当前词表：${list.name}${special ? '（专属生词表）' : ''}` : '选择词表';
+            $('listQuickToggle').title = list ? `当前词表：${list.name}${special ? '（固定词表）' : ''}` : '选择词表';
             $('listQuickToggle').setAttribute('aria-label', list ? `当前词表：${list.name}，打开词表选择` : '打开词表选择');
             $('libraryTitle').textContent = special ? list.name : '我的单词表';
-            $('renameListButton').disabled = !currentList();
+            $('renameListButton').disabled = !list || isFavoriteList(list);
             $('deleteButton').disabled = !list || special;
-            $('deleteButton').title = special ? '专属生词表不能删除' : '';
+            $('deleteButton').title = special ? '固定词表不能删除' : '';
             $('cleanListButton').disabled = special;
             $('listCount').textContent = `${list?.entries.length || 0} 个词条`;
             $('specialLabel').hidden = !special;
+            $('specialLabel').textContent = isFavoriteList(list) ? '★ 收藏词表' : '✦ 专属生词表';
             $('library').classList.toggle('special-current', special);
             const vocabulary = vocabularyList();
             $('specialListName').textContent = vocabulary?.name || '生词表';
             $('specialListCount').textContent = `专属词表 · ${vocabulary?.entries.length || 0} 个生词 · 不可删除`;
-            $('specialListShortcut').setAttribute('aria-current', String(special));
+            $('specialListShortcut').setAttribute('aria-current', String(isVocabularyList(list)));
+            $('favoriteListCount').textContent = `固定词表 · ${favoriteList()?.entries.length || 0} 个收藏 · 不可删除`;
+            $('favoriteListShortcut').setAttribute('aria-current', String(isFavoriteList(list)));
         }
         function selectList(id, startAt = 0) {
             if (!state.lists.some(list => list.id === id)) return;
@@ -1309,6 +1362,12 @@
                 note.className = 'note'; note.textContent = entry.note;
                 note.title = entry.note;
                 wordButton.append(note);
+            }
+            if (isFavoriteList(currentList())) {
+                const savedAt = document.createElement('span');
+                savedAt.className = 'note';
+                savedAt.textContent = `收藏时间：${formatRecordedAt(entry.savedAt)}`;
+                wordButton.append(savedAt);
             }
             const vocabularyAction = document.createElement('button');
             vocabularyAction.type = 'button';
@@ -1464,7 +1523,9 @@
                 if (state.filter === 'viewed' && !wasViewed(entry, list)) return;
                 visibleRows.push({ entry, index });
             });
-            if (!visibleRows.length) container.innerHTML = state.selected === VOCAB_LIST_ID && !list.entries.length
+            if (!visibleRows.length) container.innerHTML = state.selected === FAVORITE_LIST_ID && !list.entries.length
+                ? '<div class="empty"><strong>收藏词表还是空的</strong>在查词结果或词条菜单中点击收藏，词条会自动出现在这里。</div>'
+                : state.selected === VOCAB_LIST_ID && !list.entries.length
                 ? '<div class="empty"><strong>生词表还是空的</strong>在其他词表点击“＋ 生词表”，即可一键记录生词。</div>'
                 : '<div class="empty"><strong>没有匹配的词条</strong>试试调整搜索词或筛选条件。</div>';
             else {
@@ -1549,8 +1610,8 @@
         }
 
         function requestFavorites() {
-            if (!fileMode || !state.frameReady) return;
-            postToFrame('get-favorites', { words: currentList()?.entries.map(entry => favoriteKey(entry.word)) || [] });
+            if (!state.frameReady) return;
+            postToFrame('get-favorites', { all: true });
         }
 
         function query(index) {
@@ -1705,7 +1766,10 @@
             const list = currentList();
             const index = state.menuIndex;
             const entry = list?.entries[index];
-            if (!entry || !confirm(`从当前词表删除“${entry.word}”？`)) return;
+            if (!entry || !confirm(isFavoriteList(list)
+                ? `取消收藏“${entry.word}”？该词会从收藏词表移除。`
+                : `从当前词表删除“${entry.word}”？`)) return;
+            if (isFavoriteList(list)) { toggleFavorite(); return; }
             state.deleted.entries.push({ listId: list.id, entryId: entry.id, deletedAt: Date.now() });
             list.entries.splice(index, 1);
             save(); refreshPicker(); closeMenu(); render(); notify(`已从词表删除 ${entry.word}`);
@@ -1713,7 +1777,7 @@
 
         function openRenameList() {
             const list = currentList();
-            if (!list) return;
+            if (!list || isFavoriteList(list)) return;
             setListPopover(false);
             $('renameListInput').value = list.name;
             $('renameListDialog').showModal();
@@ -1724,7 +1788,7 @@
         function renameList(event) {
             event.preventDefault();
             const list = currentList();
-            if (!list) return;
+            if (!list || isFavoriteList(list)) return;
             const next = $('renameListInput').value.trim().slice(0, 80);
             if (!next) { notify('请输入词表名称'); return; }
             if (state.lists.some(other => other !== list && other.name === next)) {
@@ -1741,7 +1805,7 @@
             const list = currentList();
             if (!list) { notify('请先创建或导入词表'); return; }
             try {
-                const options = { includeVocabularyHistory: isVocabularyList(list) };
+                const options = { includeVocabularyHistory: isVocabularyList(list), includeFavoriteTime: isFavoriteList(list) };
                 const data = type === 'csv' ? WordList.exportCsv(list.entries, favorites(), options)
                     : WordList.exportXlsx(list.entries, favorites(), options);
                 const mime = type === 'csv' ? 'text/csv;charset=utf-8'
@@ -1865,6 +1929,7 @@
             });
             $('listQuickToggle').addEventListener('click', () => setListPopover(!$('listPopover').classList.contains('open')));
             $('specialListShortcut').addEventListener('click', () => selectList(VOCAB_LIST_ID));
+            $('favoriteListShortcut').addEventListener('click', () => selectList(FAVORITE_LIST_ID));
             $('noteToggle').addEventListener('click', () => setHideNotes(!state.hideNotes));
             $('importButton').addEventListener('click', () => $('fileInput').click());
             $('fileInput').addEventListener('change', event => importFiles(Array.from(event.target.files)));
@@ -1897,7 +1962,7 @@
             $('cleanListButton').addEventListener('click', () => {
                 const list = currentList();
                 if (!list) { notify('请先选择词表'); return; }
-                if (isVocabularyList(list)) { notify('专属生词表不需要清理标题'); return; }
+                if (isFixedList(list)) { notify('固定词表不需要清理标题'); return; }
                 const kept = WordList.filterEntries(list.entries);
                 const removed = list.entries.filter(entry => !kept.includes(entry));
                 if (!removed.length) { notify('没有发现疑似标题'); return; }
@@ -1926,7 +1991,7 @@
             $('cancelRenameList').addEventListener('click', () => $('renameListDialog').close());
             $('deleteButton').addEventListener('click', () => {
                 const list = currentList();
-                if (isVocabularyList(list)) { notify('专属生词表不能删除'); return; }
+                if (isFixedList(list)) { notify('固定词表不能删除'); return; }
                 if (!list || !confirm(`删除单词表“${list.name}”？此操作不会删除右侧的收藏或查询缓存。`)) return;
                 state.deleted.lists.push({ listId: list.id, deletedAt: Date.now() });
                 state.lists = state.lists.filter(item => item.id !== list.id);
@@ -2054,7 +2119,7 @@
             window.addEventListener('storage', event => {
                 if (event.key === 'color_theme_v5') document.documentElement.dataset.theme = event.newValue === 'dark' ? 'dark' : 'light';
                 if (fileMode || event.key !== 'word_favorites_v10') return;
-                render();
+                syncFavoriteList();
             });
             window.addEventListener('message', event => {
                 if (event.source !== $('dictionaryFrame').contentWindow || event.data?.channel !== CHANNEL) return;
@@ -2093,20 +2158,36 @@
                     postToFrame('vocabulary-state', { word, added: vocabularyKeys.has(key) });
                     return;
                 }
+                if (message.type === 'favorites-snapshot' && Array.isArray(message.entries)) {
+                    const snapshot = Object.create(null);
+                    for (const [word, addedAt] of message.entries) {
+                        if (typeof word === 'string' && word.trim())
+                            snapshot[word] = { added_at: Number.isFinite(addedAt) && addedAt > 0 ? addedAt : 0 };
+                    }
+                    if (fileMode) {
+                        state.fileFavorites = snapshot;
+                        localStorage.setItem(FILE_FAVORITES_KEY, JSON.stringify(snapshot));
+                    }
+                    syncFavoriteList(snapshot);
+                    return;
+                }
+                if (message.type === 'favorite-state' && typeof message.word === 'string') {
+                    const saved = fileMode ? state.fileFavorites : favorites();
+                    if (message.saved) saved[message.word] = { added_at: Number.isFinite(message.addedAt) ? message.addedAt : 0 };
+                    else delete saved[message.word];
+                    if (fileMode) localStorage.setItem(FILE_FAVORITES_KEY, JSON.stringify(saved));
+                    syncFavoriteList(saved);
+                    notify(message.saved ? `已收藏 ${message.word}` : `已取消收藏 ${message.word}`);
+                    return;
+                }
                 if (!fileMode) return;
                 if (message.type === 'favorites' && Array.isArray(message.entries)) {
                     for (const [word, saved] of message.entries) {
-                        if (saved) state.fileFavorites[word] = true;
+                        if (saved) state.fileFavorites[word] ||= { added_at: 0 };
                         else delete state.fileFavorites[word];
                     }
                     localStorage.setItem(FILE_FAVORITES_KEY, JSON.stringify(state.fileFavorites));
-                    render();
-                } else if (message.type === 'favorite-state' && typeof message.word === 'string') {
-                    if (message.saved) state.fileFavorites[message.word] = true;
-                    else delete state.fileFavorites[message.word];
-                    localStorage.setItem(FILE_FAVORITES_KEY, JSON.stringify(state.fileFavorites));
-                    notify(message.saved ? `已收藏 ${message.word}` : `已取消收藏 ${message.word}`);
-                    render();
+                    syncFavoriteList(state.fileFavorites);
                 } else if (message.type === 'error') notify(message.text || '右侧操作失败');
             });
             $('dictionaryFrame').addEventListener('load', () => {
@@ -2212,7 +2293,9 @@
         }, { root: $('library'), rootMargin: '350px' });
         await load();
         window.WordlistWorkspace = {
-            getSnapshot: () => structuredClone({ schemaVersion: 1, lists: state.lists, deleted: state.deleted, selected: state.selected }),
+            getSnapshot: () => structuredClone({ schemaVersion: 1,
+                lists: state.lists.filter(list => !isFavoriteList(list)),
+                deleted: state.deleted, selected: state.selected === FAVORITE_LIST_ID ? VOCAB_LIST_ID : state.selected }),
             readArchive,
             async writeArchive(key, snapshot) {
                 if (archiveDb) await archiveRequest('readwrite', structuredClone(snapshot), key);
@@ -2233,11 +2316,15 @@
             },
             applySnapshot: snapshot => {
                 if (snapshot?.schemaVersion !== 1 || !Array.isArray(snapshot.lists)) throw new Error('不支持的词表数据格式');
-                state.lists = structuredClone(snapshot.lists);
+                const favoriteWasSelected = state.selected === FAVORITE_LIST_ID;
+                state.lists = structuredClone(snapshot.lists.filter(list => list.id !== FAVORITE_LIST_ID));
                 state.deleted = snapshot.deleted && Array.isArray(snapshot.deleted.lists) && Array.isArray(snapshot.deleted.entries)
                     ? structuredClone(snapshot.deleted) : { lists: [], entries: [] };
                 state.selected = state.lists.some(list => list.id === snapshot.selected) ? snapshot.selected : state.lists[0]?.id || '';
                 ensureVocabularyList();
+                ensureFavoriteList();
+                if (favoriteWasSelected) state.selected = FAVORITE_LIST_ID;
+                syncFavoriteList();
                 state.batchSelecting = false; state.selectedVocabularyIds.clear();
                 const persisted = save(false); refreshPicker(); render(); requestFavorites();
                 if (!$('bookmarkPopover').hidden) renderBookmarkResults();
@@ -2253,7 +2340,7 @@
         $('sortSelect').value = state.sort;
         $('addForm').inert = true;
         refreshPicker(); render(); installEvents(); observeWordColumns();
-        $('dictionaryFrame').src = 'dictionary_workspace_right.html?v=22';
+        $('dictionaryFrame').src = 'dictionary_workspace_right.html?v=23';
         window.dispatchEvent(new Event('wordlist:ready'));
         }
         initialize().catch(error => notify(`词表初始化失败：${error.message}`));
